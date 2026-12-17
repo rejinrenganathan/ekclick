@@ -4,7 +4,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0c1230,#eef1ff);--mute:light-dark(#4f5878,#a5aed0);--zone:light-dark(#eef2ff,#151b33);--line:light-dark(#cdd6f5,#2c365e);--link:light-dark(#1240e0,#9db4ff)}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding-bottom:40px}
 h1,h3,p{margin:0}h1{font-size:30px;line-height:1.1}h3{font-size:18px;line-height:1.25}.wrap{max-width:1100px;margin:auto;padding-inline:16px}
-header{background:#1240e0;color:#fff;padding:18px 0}#refresh{background:#fff;color:#1240e0;border-color:#fff;font-weight:600}#refresh:disabled{opacity:.6}.new{background:#1240e0;color:#fff;border-radius:4px;padding:1px 7px;font-size:13px;vertical-align:2px}.mute{color:var(--mute);font-size:14px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+header{background:#1240e0;color:#fff;padding:18px 0}#refresh{background:#fff;color:#1240e0;border-color:#fff;font-weight:600}#refresh:disabled{opacity:.6}.last{font-size:15px;font-weight:600}.soon{color:light-dark(#b3261e,#ff9a8f)}.new{background:#1240e0;color:#fff;border-radius:4px;padding:1px 7px;font-size:13px;vertical-align:2px}.mute{color:var(--mute);font-size:14px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 form{background:var(--zone);border-radius:12px;padding:14px;margin:18px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.full{grid-column:1/-1}
 label{font-size:14px;font-weight:500}input,select,button,.btn{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:9px 11px}label>*{display:block;width:100%;margin-top:4px;font-weight:400}
 button{cursor:pointer}.btn{background:#1240e0;border-color:#1240e0;color:#fff;text-decoration:none;font-weight:600;display:inline-block}a{color:var(--link)}:focus-visible{outline:3px solid var(--link);outline-offset:2px}
@@ -12,7 +12,7 @@ button{cursor:pointer}.btn{background:#1240e0;border-color:#1240e0;color:#fff;te
 @media(min-width:800px){form{grid-template-columns:repeat(4,minmax(0,1fr))}.job{grid-template-columns:minmax(0,1fr) auto;align-items:center}}
 </style></head><body>
 <header><div class="wrap"><h1>EkClick live jobs</h1><p id="when">Loading jobs…</p><div class="row" style="margin-top:12px"><button id="refresh" disabled>Refresh jobs</button><span id="msg" role="status"></span></div></div></header>
-<main class="wrap"><form id="f">
+<main class="wrap"><div class="row" id="quick" style="margin-top:18px"><button data-kind="" aria-pressed="true">All jobs</button><button data-kind="Government" aria-pressed="false">Government</button><button data-kind="Company" aria-pressed="false">Company</button></div><form id="f">
 <label class="full">Job title or company<input id="q" type="search"></label>
 <label>Category<select id="category"></select></label><label>Employer<select id="kind"></select></label>
 <label>State<select id="state"></select></label><label>District<select id="district"></select></label>
@@ -20,31 +20,36 @@ button{cursor:pointer}.btn{background:#1240e0;border-color:#1240e0;color:#fff;te
 <label>Work type<select id="mode"></select></label>
 <label>Salary<select id="pay"><option value="">All jobs</option><option value="1">Salary shown only</option></select></label>
 <label>My list<select id="mine"><option value="">All jobs</option><option value="new">New since refresh</option><option value="saved">Saved</option><option value="applied">Applied</option></select></label></form>
-<strong id="count" aria-live="polite"></strong><div id="list"></div><button id="more" style="width:100%;margin-top:16px" hidden>Show more jobs</button>
+<div class="row" style="justify-content:space-between"><strong id="count" aria-live="polite"></strong><label for="sort" class="row" style="gap:8px">Sort <select id="sort" style="width:auto;margin:0"><option value="new">Newest first</option><option value="last">Closing soon</option></select></label></div><div id="list"></div><button id="more" style="width:100%;margin-top:16px" hidden>Show more jobs</button>
 <details open><summary>Government job sites to check directly</summary><ul>
 <li><a target="_blank" rel="noopener" href="https://ncs.gov.in/job-listing">National Career Service</a>: government and private jobs, by the Labour Ministry</li>
 <li><a target="_blank" rel="noopener" href="https://upsc.gov.in/advertisements/">UPSC</a>: central government posts</li>
+<li><a target="_blank" rel="noopener" href="https://tnpsc.gov.in/">TNPSC</a>: Tamil Nadu state posts</li>
+<li><a target="_blank" rel="noopener" href="https://www.mrb.tn.gov.in/">Tamil Nadu MRB</a>: government hospital posts</li>
+<li><a target="_blank" rel="noopener" href="https://tnusrb.tn.gov.in/">TNUSRB</a>: Tamil Nadu police, fire and prison posts</li>
 <li><a target="_blank" rel="noopener" href="https://ssc.gov.in/">Staff Selection Commission</a>: central government staff posts</li>
 <li><a target="_blank" rel="noopener" href="https://www.ibps.in/">IBPS</a>: public sector bank jobs</li>
 <li><a target="_blank" rel="noopener" href="https://www.employmentnews.gov.in/newemp/AllJobs.aspx?k=All">Employment News</a>: weekly notices from many departments</li></ul></details>
 <details><summary>Where these jobs come from</summary><ul id="src"></ul></details></main>
 <script>{
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),uniq=a=>[...new Set(a)].filter(Boolean).sort();
+const now=new Date(),TODAY=[now.getFullYear(),now.getMonth()+1,now.getDate()].map(x=>String(x).padStart(2,'0')).join('-'),dm=d=>new Date(d+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}),daysTo=d=>Math.round((new Date(d+'T00:00')-new Date(TODAY+'T00:00'))/864e5);
 let J=[],n=25,M={};try{M=JSON.parse(localStorage.getItem('ekjobs'))||{}}catch{}
 const opt=(id,a)=>{const v=$(id).value;$(id).innerHTML='<option value="">All</option>'+a.map(x=>`<option>${esc(x)}</option>`).join('');if(a.includes(v))$(id).value=v};
 function menus(){opt('#category',uniq(J.map(j=>j.category)));opt('#kind',uniq(J.map(j=>j.kind)));opt('#mode',uniq(J.map(j=>j.mode)));opt('#state',uniq(J.flatMap(j=>j.places.map(p=>p[0]))));const s=$('#state').value;opt('#district',uniq(J.flatMap(j=>j.places.filter(p=>!s||p[0]==s).map(p=>p[1]))))}
 function draw(){const v=i=>$(i).value,q=v('#q').trim().toLowerCase(),s=v('#state'),d=v('#district'),y=v('#years');
-const f=J.filter(j=>(!q||(j.title+' '+j.company).toLowerCase().includes(q))&&['category','kind','mode'].every(k=>!v('#'+k)||j[k]==v('#'+k))&&(!s&&!d||j.location=='All India'||j.places.some(p=>(!s||p[0]==s)&&(!d||p[1]==d)))&&(y===''||j.years==null||j.years<=+y)&&(!v('#pay')||j.pay)&&(!v('#mine')||(v('#mine')=='new'?j.fresh:M[j.id]==v('#mine'))));
-$('#count').textContent=f.length+(f.length==1?' job':' jobs')+', newest first';
-$('#list').innerHTML=f.slice(0,n).map(j=>`<div class="job"><div><h3>${esc(j.title)}${j.fresh?' <span class="new">New</span>':''}</h3>${esc(j.company)}, ${esc(j.location||'India')}<p class="mute">${[j.mode,j.years==null?'Experience not given':j.years?j.years+'+ years':'Fresher',j.pay||'Salary not given',j.date&&'Posted '+new Date(j.date+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})].filter(Boolean).map(esc).join(' · ')}</p></div><div class="row"><a class="btn" target="_blank" rel="noopener" href="${/^https:\/\//.test(j.url)?esc(j.url):'#'}">${j.kind=='Government'?'Read notice':'Open and apply'}</a>${['saved','applied'].map(k=>`<button data-id="${esc(j.id)}" data-k="${k}" aria-pressed="${M[j.id]==k}">${k=='saved'?'Save':'Applied'}</button>`).join('')}</div></div>`).join('')||'<p style="padding:24px 0">No jobs match. Clear a filter or two.</p>';$('#more').hidden=f.length<=n}
-$('#f').addEventListener('submit',e=>e.preventDefault());$('#f').addEventListener('input',e=>{if(e.target.id=='state')$('#district').value='';menus();n=25;draw()});$('#more').onclick=()=>{n+=25;draw()};
+const f=J.filter(j=>(!j.last||j.last>=TODAY)&&(!q||(j.title+' '+j.company).toLowerCase().includes(q))&&['category','kind','mode'].every(k=>!v('#'+k)||j[k]==v('#'+k))&&(!s&&!d||j.location=='All India'&&!j.places.length||j.places.some(p=>p[0]==s&&!p[1])||j.places.some(p=>(!s||p[0]==s)&&(!d||p[1]==d)))&&(y===''||j.years==null||j.years<=+y)&&(!v('#pay')||j.pay)&&(!v('#mine')||(v('#mine')=='new'?j.fresh:M[j.id]==v('#mine'))));
+if($('#sort').value=='last')f.sort((a,b)=>(a.last||'9').localeCompare(b.last||'9'));document.querySelectorAll('#quick button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.kind==v('#kind')));
+$('#count').textContent=f.length.toLocaleString('en-IN')+(f.length==1?' job':' jobs');
+$('#list').innerHTML=f.slice(0,n).map(j=>`<div class="job"><div><h3>${esc(j.title)}${j.fresh?' <span class="new">New</span>':''}</h3>${esc(j.company)}, ${esc(j.location||'India')}<p class="mute">${[j.mode,j.need,j.years==null?(j.kind=='Government'?'':'Experience not given'):j.years?j.years+'+ years':'Fresher',j.pay||(j.kind=='Government'?'':'Salary not given'),j.date&&'Posted '+dm(j.date)].filter(Boolean).map(esc).join(' · ')}</p>${j.last?`<p class="last${daysTo(j.last)<4?' soon':''}">Last date ${dm(j.last)}${daysTo(j.last)==0?', today':daysTo(j.last)==1?', tomorrow':daysTo(j.last)<15?', '+daysTo(j.last)+' days left':''}</p>`:''}${j.note?`<p class="mute">${esc(j.note)}</p>`:''}</div><div class="row"><a class="btn" target="_blank" rel="noopener" href="${/^https:\/\//.test(j.url)?esc(j.url):'#'}">${j.kind=='Government'?'Read notice':'Open and apply'}</a>${['saved','applied'].map(k=>`<button data-id="${esc(j.id)}" data-k="${k}" aria-pressed="${M[j.id]==k}">${k=='saved'?'Save':'Applied'}</button>`).join('')}</div></div>`).join('')||'<p style="padding:24px 0">No jobs match. Clear a filter or two.</p>';$('#more').hidden=f.length<=n}
+$('#f').addEventListener('submit',e=>e.preventDefault());$('#f').addEventListener('input',e=>{if(e.target.id=='state')$('#district').value='';menus();n=25;draw()});$('#sort').onchange=()=>{n=25;draw()};$('#quick').onclick=e=>{const k=e.target.dataset.kind;if(k==null)return;$('#kind').value=k;menus();n=25;draw()};$('#more').onclick=()=>{n+=25;draw()};
 $('#list').addEventListener('click',e=>{const{id,k}=e.target.dataset;if(!id)return;if(M[id]==k)delete M[id];else M[id]=k;try{localStorage.setItem('ekjobs',JSON.stringify(M))}catch{}draw()});
 
 /* daily list */
 let D=null;
 async function daily(){const r=await fetch('jobs.json',{cache:'no-cache'});if(!r.ok)throw 0;return r.json()}
 function show(d){D=d;J=d.jobs;$('#when').textContent=`${J.length.toLocaleString('en-IN')} jobs. Full update ${new Date(d.updated).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}`;
-$('#src').innerHTML=`<li>${d.boards_checked} of ${d.boards_known} known company boards checked so far. More are checked every day.</li>`+d.sources.slice(0,400).map(s=>`<li>${esc(s.name)}: ${s.ok?s.count+' jobs':'failed ('+esc(s.error)+')'}</li>`).join('');menus();draw()}
+$('#src').innerHTML=`<li>${d.boards_checked} of ${d.boards_known} known company boards checked so far. More are checked every day.</li><li>${d.districts_known||0} district government websites are read every day.</li>`+d.sources.slice(0,400).map(s=>`<li>${esc(s.name)}: ${s.ok?s.count+' jobs':'failed ('+esc(s.error)+')'}</li>`).join('');menus();draw()}
 
 /* Refresh button: reads the companies' own feeds from this phone */
 const has=(p,t)=>new RegExp('(^|[^a-z])(?:'+p+')(?![a-z])','i').test(t),lit=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
