@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 NOW = datetime.now(timezone.utc)
 KEEP_IF_SOURCE_FAILS_DAYS = 3
 MINUTES = float(os.environ.get("EK_MINUTES", 25))  # time limit for checking boards
-DISTRICT_MINUTES = 12
+DISTRICT_MINUTES = 16
 FIND_EVERY_DAYS = 7      # how often to look for new companies
 AGENT = "EkClickJobCollector/1.0"
 
@@ -83,18 +83,26 @@ ludhiana|Ludhiana|Punjab
 amritsar|Amritsar|Punjab
 dehradun|Dehradun|Uttarakhand
 panaji|North Goa|Goa
+nagercoil,kanyakumari,kanniyakumari|Kanyakumari|Tamil Nadu
+ootacamund,ooty,nilgiris|Nilgiris|Tamil Nadu
+tuticorin|Thoothukudi|Tamil Nadu
 srinagar|Srinagar|Jammu and Kashmir
 puducherry,pondicherry|Puducherry|Puducherry
 """.strip().splitlines():
     names, district, state = line.split("|")
     for n in names.split(","):
         CITIES[n] = (district, state)
-STATES = sorted({s for _, s in CITIES.values()} | {"Himachal Pradesh", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Sikkim", "Tripura", "Arunachal Pradesh", "Ladakh"})
 try:
     with open(os.path.join(HERE, "districts.json"), encoding="utf-8") as _f:
         DISTRICTS = {st: [n.strip().partition("=")[0] for n in names.split(",")] for st, names in json.load(_f).items()}
 except OSError:
     DISTRICTS = {}
+STATES = sorted({s for _, s in CITIES.values()} | set(DISTRICTS) | {"Himachal Pradesh", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Sikkim", "Tripura", "Arunachal Pradesh", "Ladakh"})
+_count = {}
+for _st, _l in DISTRICTS.items():
+    for _d in _l:
+        _count.setdefault(_d.lower(), []).append((_st, _d))
+DISTRICT_STATE = {d: v[0] for d, v in _count.items() if len(v) == 1 and len(d) > 4}  # names used in one state only
 NEEDS_INDIA = {"salem", "hyderabad", "delhi"}  # also names of places in other countries
 
 CATEGORIES = [  # first match wins
@@ -153,6 +161,8 @@ def places_in(location, known_india=False):
         if word(re.escape(state), loc) and (india or state != "Delhi") and not any(p[0] == state for p in found):
             named = [d for d in DISTRICTS.get(state, []) if word(re.escape(d), loc)]  # such as "Sonipat, Haryana"
             found += [[state, d] for d in named] or [[state, ""]]
+    if india and not found:
+        found = [list(DISTRICT_STATE[d]) for d in DISTRICT_STATE if word(re.escape(d), loc)]
     return india or bool(found), found
 
 
@@ -456,28 +466,49 @@ def district_notices(source, state, district, page, text):
         yield notice(source, title[:220], f"{district} district administration", f"{district}, {state}", [[state, district]], files[0] if files else page, date, last)
 
 
+STATE_SITES = {"Andhra Pradesh": "ap.gov.in", "Odisha": "odisha.gov.in", "Rajasthan": "rajasthan.gov.in", "Assam": "assam.gov.in", "Bihar": "bih.nic.in",
+               "Telangana": "telangana.gov.in", "Haryana": "haryana.gov.in", "Punjab": "punjab.gov.in", "Delhi": "delhi.gov.in"}
+
+
 def district_site(job):
     """Read the recruitment page of one district. Returns (known page, jobs)."""
-    state, district, slug, known = job
+    state, district, slug, known, key = job
     other_states = [s for s in STATES if s != state]
-    if known:
-        hosts = [known]
-    else:
-        hosts = [f"https://{slug}.{d}/{path}" for d in ("nic.in", "gov.in") for path in ("notice_category/recruitment/", "en/notice_category/recruitment/")]
     error = None
-    for page in hosts:
-        try:
-            if not known and not allowed(page):
-                raise ValueError("the site does not allow tools on this page")
-            text = quick_get(page).decode("utf-8", "replace")
-        except Exception as e:
-            error = error or e
-            continue
+
+    def read_page(page):
+        text = quick_get(page).decode("utf-8", "replace")
         head = plain(re.sub(r"<(script|style).*?</\1>", " ", text, flags=re.S | re.I))
         if not word(re.escape(state), head) and any(word(re.escape(s), head) for s in other_states):
-            error = ValueError("this site belongs to another state")
+            raise ValueError("this site belongs to another state")
+        return text
+
+    def finish(page, text):
+        return page, list(district_notices("district/" + key, state, district, page, text))
+
+    if known:
+        return finish(known, read_page(known))
+    for end in [STATE_SITES[state]] * (state in STATE_SITES) + ["nic.in", "gov.in"]:
+        home = f"https://{slug}.{end}/"
+        try:
+            if not allowed(home + "notice_category/recruitment/"):
+                raise ValueError("the site does not allow tools on this page")
+        except Exception as e:  # no such site, or it does not answer: try the next address
+            error = error or e
             continue
-        return page, list(district_notices("district/" + slug, state, district, page, text))
+        for path in ("notice_category/recruitment/", "en/notice_category/recruitment/"):
+            try:
+                return finish(home + path, read_page(home + path))
+            except Exception as e:
+                error = e
+        try:  # otherwise look for a recruitment link on the home page
+            text = read_page(home)
+            for href in re.findall(r"""href=["']([^"'#]+)""", text, re.I):
+                link = urllib.parse.urljoin(home, html.unescape(href))
+                if re.search(r"recruit|vacanc", link, re.I) and not re.search(r"\.(pdf|jpe?g|png|docx?)$", link, re.I) and urllib.parse.urlsplit(link).netloc == urllib.parse.urlsplit(home).netloc:
+                    return finish(link, read_page(link))
+        except Exception as e:
+            error = e
     raise error
 
 
@@ -580,20 +611,27 @@ def main():
     for st, names in load("districts.json", {}).items():
         for n in names.split(","):
             name, _, slug = n.strip().partition("=")
-            districts.setdefault(st, []).append((name, slug or re.sub(r"[^a-z0-9]", "", name.lower())))
+            districts.setdefault(st, []).append((name, slug if "=" in n else re.sub(r"[^a-z0-9]", "", name.lower())))
     sites = state.setdefault("districts", {})  # slug -> [page that worked or "", day last tried]
     wait_until = (NOW - timedelta(days=3)).date().isoformat()
-    visits = [(st, d, slug, sites.get(slug, ["", ""])[0]) for st, l in districts.items() for d, slug in l if sites.get(slug, ["", ""])[0] or sites.get(slug, ["", ""])[1] < wait_until]
-    visits.sort(key=lambda v: not v[3])
+    visits, used = [], set()
+    for st, l in districts.items():
+        for d, slug in l:
+            key = slug if slug not in used else slug + "-" + re.sub(r"[^a-z]", "", st.lower())  # Pratapgarh is in two states
+            used.add(slug)
+            page, tried_on = sites.get(key, ["", ""])
+            if slug and (page or tried_on < wait_until):
+                visits.append((st, d, slug, page, key))
+    visits.sort(key=lambda v: (not v[3], v[0] != "Tamil Nadu"))
 
     def visit(job):
-        page, slug = [""], job[2]
+        page, key = [""], job[4]
 
         def fetch(j):
             page[0], found = district_site(j)
             return found
-        s, got = read("district/" + slug, fetch, job)
-        sites[slug] = [page[0] or job[3], today]
+        s, got = read("district/" + key, fetch, job)
+        sites[key] = [page[0] or job[3], today]
         return s, got
 
     results, district_start = [], time.time()
@@ -609,7 +647,7 @@ def main():
     for s in tried:
         if not s["ok"]:
             reasons.setdefault(re.sub(r"'[^']*'", "", s["error"])[:80], []).append(s["name"].split("/")[1])
-    for why, names in sorted(reasons.items(), key=lambda x: -len(x[1]))[:8]:
+    for why, names in sorted(reasons.items(), key=lambda x: -len(x[1]))[:12]:
         print(f"  {len(names)} failed: {why} (such as {', '.join(names[:6])})")
     with ThreadPoolExecutor(6) as pool:
         results += pool.map(board, always)
