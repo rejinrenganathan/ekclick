@@ -1,0 +1,469 @@
+"""EkClick job collector.
+
+1. Finds company job boards by itself, using the free Common Crawl web index.
+2. Reads their public feeds (Greenhouse, Lever, Ashby), any career page you add
+   to companies.json, and government RSS feeds.
+3. Writes the jobs in India to jobs.json and remembers the boards in boards.json.
+
+Boards with jobs in India are read on every run. The rest are checked in turns,
+as many as fit in the time limit. Needs only Python 3.9+. It stores facts (title,
+place, date) and the link to the official page, not the full job text.
+"""
+import html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request, urllib.robotparser
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+NOW = datetime.now(timezone.utc)
+KEEP_IF_SOURCE_FAILS_DAYS = 3
+MINUTES = float(os.environ.get("EK_MINUTES", 25))  # time limit for checking boards
+FIND_EVERY_DAYS = 7      # how often to look for new companies
+AGENT = "EkClickJobCollector/1.0"
+
+# city in the job post -> (district, state)
+CITIES = {}
+for line in """
+bengaluru,bangalore,blr|Bengaluru Urban|Karnataka
+mysuru,mysore|Mysuru|Karnataka
+mangaluru,mangalore|Dakshina Kannada|Karnataka
+hubballi,hubli|Dharwad|Karnataka
+chennai|Chennai|Tamil Nadu
+coimbatore|Coimbatore|Tamil Nadu
+madurai|Madurai|Tamil Nadu
+tiruchirappalli,trichy|Tiruchirappalli|Tamil Nadu
+salem|Salem|Tamil Nadu
+hosur|Krishnagiri|Tamil Nadu
+mumbai|Mumbai|Maharashtra
+navi mumbai,thane|Thane|Maharashtra
+pune|Pune|Maharashtra
+nagpur|Nagpur|Maharashtra
+nashik|Nashik|Maharashtra
+hyderabad|Hyderabad|Telangana
+warangal|Warangal|Telangana
+visakhapatnam,vizag|Visakhapatnam|Andhra Pradesh
+vijayawada|NTR|Andhra Pradesh
+tirupati|Tirupati|Andhra Pradesh
+new delhi,delhi|Delhi|Delhi
+gurugram,gurgaon|Gurugram|Haryana
+faridabad|Faridabad|Haryana
+noida,greater noida|Gautam Buddha Nagar|Uttar Pradesh
+ghaziabad|Ghaziabad|Uttar Pradesh
+lucknow|Lucknow|Uttar Pradesh
+kanpur|Kanpur Nagar|Uttar Pradesh
+varanasi|Varanasi|Uttar Pradesh
+agra|Agra|Uttar Pradesh
+kolkata,calcutta|Kolkata|West Bengal
+siliguri|Darjeeling|West Bengal
+ahmedabad|Ahmedabad|Gujarat
+surat|Surat|Gujarat
+vadodara,baroda|Vadodara|Gujarat
+rajkot|Rajkot|Gujarat
+gandhinagar|Gandhinagar|Gujarat
+jaipur|Jaipur|Rajasthan
+jodhpur|Jodhpur|Rajasthan
+udaipur|Udaipur|Rajasthan
+kochi,cochin,ernakulam|Ernakulam|Kerala
+thiruvananthapuram,trivandrum|Thiruvananthapuram|Kerala
+kozhikode,calicut|Kozhikode|Kerala
+indore|Indore|Madhya Pradesh
+bhopal|Bhopal|Madhya Pradesh
+raipur|Raipur|Chhattisgarh
+bhubaneswar|Khordha|Odisha
+patna|Patna|Bihar
+ranchi|Ranchi|Jharkhand
+jamshedpur|East Singhbhum|Jharkhand
+guwahati|Kamrup Metropolitan|Assam
+chandigarh|Chandigarh|Chandigarh
+mohali|Sahibzada Ajit Singh Nagar|Punjab
+ludhiana|Ludhiana|Punjab
+amritsar|Amritsar|Punjab
+dehradun|Dehradun|Uttarakhand
+panaji|North Goa|Goa
+srinagar|Srinagar|Jammu and Kashmir
+puducherry,pondicherry|Puducherry|Puducherry
+""".strip().splitlines():
+    names, district, state = line.split("|")
+    for n in names.split(","):
+        CITIES[n] = (district, state)
+STATES = sorted({s for _, s in CITIES.values()} | {"Himachal Pradesh", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Sikkim", "Tripura", "Arunachal Pradesh", "Ladakh"})
+NEEDS_INDIA = {"salem", "hyderabad", "delhi"}  # also names of places in other countries
+
+CATEGORIES = [  # first match wins
+    ("Internships", r"intern|internship|trainee|apprentice"),
+    ("Data and AI", r"data|machine learning|ml|ai|analytics|analyst|scientist|bi"),
+    ("IT and software", r"software|developer|engineer|engineering|sre|devops|frontend|backend|full ?stack|android|ios|qa|sdet|security|architect|technical|technology|it|cloud"),
+    ("Design", r"design|designer|ux|ui|creative"),
+    ("Product and projects", r"product|program|project|scrum"),
+    ("Customer support", r"support|customer|service desk|helpdesk"),
+    ("Sales and marketing", r"sales|account executive|account manager|marketing|growth|brand|business development|partnerships?|content|writer|seo|social|category|merchant"),
+    ("Finance and legal", r"finance|financial|accounts?|accounting|accountant|audit|tax|payroll|treasury|legal|counsel|compliance|risk|collections?|lending|credit"),
+    ("HR and admin", r"hr|human resources|people|recruiter|recruiting|talent|admin|administrative|office|workplace"),
+    ("Operations", r"operations?|supply|logistics|warehouse|delivery|procurement|fulfil+ment|manager|lead|associate"),
+]
+
+
+def get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "*/*"})
+    for attempt in (1, 2):
+        try:
+            with urllib.request.urlopen(req, timeout=40) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or attempt == 2:
+                raise
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 2:
+                raise
+        time.sleep(3)
+
+
+def word(pattern, text):
+    return re.search(r"(?<![a-z])(?:" + pattern + r")(?![a-z])", text, re.I)
+
+
+def plain(s):
+    s = html.unescape(s or "")
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s))).strip()
+
+
+def places_in(location, known_india=False):
+    """Return (is it in India, [[state, district], ...])."""
+    found, loc = [], location or ""
+    india = known_india or bool(word("india", loc))
+    for city, (district, state) in CITIES.items():
+        if word(re.escape(city), loc) and (india or city not in NEEDS_INDIA or word(re.escape(state), loc) and state.lower() != city):
+            if city == "mumbai" and not word(r"(?<!navi )mumbai", loc):
+                continue
+            if [state, district] not in found:
+                found.append([state, district])
+    for state in STATES:
+        if word(re.escape(state), loc) and (india or state != "Delhi") and not any(p[0] == state for p in found):
+            found.append([state, ""])
+    return india or bool(found), found
+
+
+def category(title):
+    for name, pattern in CATEGORIES:
+        if word(pattern, title):
+            return name
+    return "Other"
+
+
+def experience(text):
+    """Smallest 'N years' asked for in the job text, or None if not stated."""
+    t = plain(text)
+    hits = re.findall(r"(?<![\d.])(\d{1,2})\s*(?:\+|(?:-|–|to)\s*\d{1,2}\+?)?\s*(?:years|yrs)(?=[^.;]{0,60}experience)", t, re.I)
+    hits += re.findall(r"experience[^.;\d]{0,40}(\d{1,2})\s*(?:\+|(?:-|–|to)\s*\d{1,2}\+?)?\s*(?:years|yrs)", t, re.I)
+    nums = [int(h) for h in hits if int(h) <= 25]
+    return min(nums) if nums else None
+
+
+def day(value):
+    if not value:
+        return ""
+    if isinstance(value, (int, float)):
+        return datetime.fromtimestamp(value / 1000, timezone.utc).date().isoformat()
+    return str(value)[:10]
+
+
+def make(source, jid, title, company, location, url, date, text="", mode="", pay="", known_india=False, kind="Company"):
+    india, places = places_in(location, known_india)
+    title = plain(title)
+    if not mode and word("remote", location + " " + title):
+        mode = "Remote"
+    return {"id": f"{source}:{jid}", "source": source, "kind": kind, "title": title, "company": company, "location": plain(location),
+            "india": india, "places": places, "category": category(title), "mode": mode, "years": experience(text),
+            "pay": plain(pay), "date": date, "url": url}
+
+
+def pretty(name):
+    return {"cred": "CRED", "phonepe": "PhonePe", "mongodb": "MongoDB", "gitlab": "GitLab", "sensortower": "Sensor Tower"}.get(name, name.replace("-", " ").title())
+
+
+def greenhouse(name):
+    data = json.loads(get(f"https://boards-api.greenhouse.io/v1/boards/{urllib.parse.quote(name)}/jobs?content=true"))
+    for j in data["jobs"]:
+        yield make("greenhouse/" + name, j["id"], j["title"], j.get("company_name") or pretty(name), (j.get("location") or {}).get("name") or "",
+                   j["absolute_url"], day(j.get("first_published") or j.get("updated_at")), j.get("content"))
+
+
+def lever(name):
+    for j in json.loads(get(f"https://api.lever.co/v0/postings/{urllib.parse.quote(name)}?mode=json")):
+        c, s = j.get("categories") or {}, j.get("salaryRange") or {}
+        loc = " / ".join(c.get("allLocations") or [c.get("location") or ""])
+        text = " ".join([j.get("descriptionPlain") or ""] + [l.get("content") or "" for l in j.get("lists") or []])
+        pay = f"{s.get('currency', '')} {s['min']:,} to {s['max']:,}" if s.get("min") and s.get("max") else ""
+        yield make("lever/" + name, j["id"], j["text"], pretty(name), loc, j["hostedUrl"], day(j.get("createdAt")), text,
+                   {"onsite": "On site", "hybrid": "Hybrid", "remote": "Remote"}.get(j.get("workplaceType"), ""), pay, j.get("country") == "IN")
+
+
+def ashby(name):
+    data = json.loads(get(f"https://api.ashbyhq.com/posting-api/job-board/{urllib.parse.quote(name)}?includeCompensation=true"))
+    for j in data["jobs"]:
+        if j.get("isListed") is False:
+            continue
+        locs = [j] + (j.get("secondaryLocations") or [])
+        parts, india = [], False
+        for l in locs:
+            a = (l.get("address") or {}).get("postalAddress") or l.get("address") or {}
+            india = india or a.get("addressCountry") in ("India", "IN")
+            parts.append(l.get("location") or "")
+        yield make("ashby/" + name, j["id"], j["title"], pretty(name), " / ".join(parts), j["jobUrl"], day(j.get("publishedAt")), j.get("descriptionPlain"),
+                   {"OnSite": "On site", "Hybrid": "Hybrid", "Remote": "Remote"}.get(j.get("workplaceType"), "Remote" if j.get("isRemote") else ""),
+                   (j.get("compensation") or {}).get("compensationTierSummary") or "", india)
+
+
+def rss(feed):
+    root = ET.fromstring(get(feed["url"]).strip())
+    for item in root.iter("item"):
+        title, link = plain(item.findtext("title")), (item.findtext("link") or "").strip()
+        low = (title + " " + link).lower()
+        if not any(w in low for w in feed.get("must_include", [""])) or any(w in low for w in feed.get("skip", [])):
+            continue
+        try:
+            when = parsedate_to_datetime(item.findtext("pubDate"))
+            when = when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            when = None
+        if when and when < NOW - timedelta(days=feed.get("keep_days", 30)):
+            continue
+        job = make("rss/" + feed["name"], link or title, title, feed["name"], "All India", link or feed["apply"], when.date().isoformat() if when else "", known_india=True, kind="Government")
+        job.update(category="Government", apply=feed.get("apply", ""))
+        yield job
+
+
+FEEDS = {"greenhouse": greenhouse, "lever": lever, "ashby": ashby}
+NOT_COMPANIES = {"embed", "api", "static", "assets", "_next", "robots.txt", "favicon.ico", "sitemap.xml", "v0", "v1", "users", "job", "jobs", "search"}
+BOARD_LINK = re.compile(r"""(?:(?:job-)?boards\.greenhouse\.io/embed/job_(?:board|app)(?:/js)?\?(?:[^"'\s]*?&(?:amp;)?)?for=(?P<g1>[\w.-]+)
+    |(?:job-)?boards\.greenhouse\.io/(?P<g2>[\w.-]+)|boards-api\.greenhouse\.io/v1/boards/(?P<g3>[\w.-]+)
+    |jobs\.lever\.co/(?P<l1>[\w.-]+)|api\.lever\.co/v0/postings/(?P<l2>[\w.-]+)
+    |jobs\.ashbyhq\.com/(?P<a1>[\w.%-]+)|api\.ashbyhq\.com/posting-api/job-board/(?P<a2>[\w.%-]+))""", re.X)
+
+
+def boards_in(text):
+    """Names such as 'lever/cred' for every job board linked in the text."""
+    found = set()
+    for m in BOARD_LINK.finditer(text):
+        key = m.lastgroup
+        name = urllib.parse.unquote(m[key]).strip(".")
+        if name and name.lower() not in NOT_COMPANIES:
+            kind = {"g": "greenhouse", "l": "lever", "a": "ashby"}[key[0]]
+            found.add(f"{kind}/{name.lower() if kind == 'greenhouse' else name}")
+    return found
+
+
+def find_boards(stop_at):
+    """Ask Common Crawl which company boards it has seen. Returns (names, finished)."""
+    index = json.loads(get("https://index.commoncrawl.org/collinfo.json"))[0]["cdx-api"]
+    found, finished = set(), True
+    for host in ("job-boards.greenhouse.io", "boards.greenhouse.io", "jobs.lever.co", "jobs.ashbyhq.com"):
+        q = index + "?" + urllib.parse.urlencode({"url": host + "/*", "output": "json", "fl": "url"})
+        try:
+            pages = json.loads(get(q + "&showNumPages=true"))["pages"]
+            for p in range(pages):
+                if time.time() > stop_at:
+                    return found, False
+                found |= boards_in(get(f"{q}&page={p}").decode("utf-8", "replace"))
+                time.sleep(2)  # one slow request at a time: it is a free public service
+        except Exception as e:
+            print(f"Could not finish looking through {host}: {e}"[:200])
+            finished = False
+    return found, finished
+
+
+def postings(node):
+    """Every schema.org JobPosting inside a piece of JSON-LD."""
+    if isinstance(node, list):
+        for n in node:
+            yield from postings(n)
+    elif isinstance(node, dict):
+        t = node.get("@type")
+        if t == "JobPosting" or isinstance(t, list) and "JobPosting" in t:
+            yield node
+        else:
+            for v in node.values():
+                if isinstance(v, (dict, list)):
+                    yield from postings(v)
+
+
+def as_list(v):
+    return v if isinstance(v, list) else [v] if v else []
+
+
+def page_jobs(source, page_url, text):
+    for block in re.findall(r"<script[^>]*application/ld\+json[^>]*>(.*?)</script>", text, re.S | re.I):
+        try:
+            data = json.loads(block.strip(), strict=False)
+        except ValueError:
+            continue
+        for p in postings(data):
+            if str(p.get("validThrough") or "9999")[:10] < NOW.date().isoformat() or not p.get("title"):
+                continue
+            locs, india = [], False
+            for l in as_list(p.get("jobLocation")):
+                a = l.get("address") if isinstance(l, dict) else l
+                if isinstance(a, dict):
+                    c = a.get("addressCountry")
+                    c = c.get("name") if isinstance(c, dict) else c
+                    india = india or str(c).lower() in ("india", "in")
+                    a = ", ".join(str(a[k]) for k in ("addressLocality", "addressRegion") if a.get(k)) or str(c or "")
+                locs.append(str(a or ""))
+            for c in as_list(p.get("applicantLocationRequirements")):
+                india = india or isinstance(c, dict) and str(c.get("name")).lower() in ("india", "in")
+            org = p.get("hiringOrganization")
+            org = org.get("name") if isinstance(org, dict) else org
+            s = p.get("baseSalary")
+            v = s.get("value") if isinstance(s, dict) else None
+            pay = f"{s.get('currency', '')} {v['minValue']} to {v['maxValue']} {str(v.get('unitText') or '').lower()}" if isinstance(v, dict) and v.get("minValue") and v.get("maxValue") else ""
+            link = urllib.parse.urljoin(page_url, p["url"]) if isinstance(p.get("url"), str) else page_url
+            yield make(source, link + "#" + str(p["title"]), p["title"], org or urllib.parse.urlsplit(page_url).hostname, " / ".join(locs), link,
+                       day(p.get("datePosted")), str(p.get("description") or ""), "Remote" if p.get("jobLocationType") == "TELECOMMUTE" else "", pay, india)
+
+
+def career_page(url):
+    """Read any company's career page, if it publishes open job data."""
+    site = urllib.parse.urlsplit(url)
+    robots = urllib.robotparser.RobotFileParser()
+    try:
+        robots.parse(get(f"{site.scheme}://{site.netloc}/robots.txt").decode("utf-8", "replace").splitlines())
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403) or e.code >= 500:
+            raise ValueError("the site does not let tools read it")
+        robots.parse([])
+    if not robots.can_fetch(AGENT, url):
+        raise ValueError("the site does not allow tools on this page")
+    text = get(url).decode("utf-8", "replace")
+    boards = boards_in(text)
+    if boards:
+        for b in sorted(boards)[:3]:
+            kind, name = b.split("/", 1)
+            for j in FEEDS[kind](name):
+                yield {**j, "source": "page/" + url}
+        return
+    jobs, links = list(page_jobs("page/" + url, url, text)), []
+    for href in re.findall(r"""<a\s[^>]*href=["']([^"'#]+)""", text, re.I):
+        link = urllib.parse.urljoin(url, html.unescape(href))
+        if urllib.parse.urlsplit(link).netloc == site.netloc and link != url and link not in links and re.search(r"job|career|opening|position|vacanc|requisition", link, re.I) and robots.can_fetch(AGENT, link):
+            links.append(link)
+    for link in links[:40]:
+        time.sleep(1)
+        try:
+            jobs += page_jobs("page/" + url, link, get(link).decode("utf-8", "replace"))
+        except (OSError, ValueError):
+            continue
+    if not jobs:
+        raise ValueError("no open job data found on this page")
+    yield from jobs
+
+
+def safe_url(u):
+    return isinstance(u, str) and u.startswith("https://")
+
+
+def load(name, empty):
+    try:
+        with open(os.path.join(HERE, name), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return empty
+
+
+def save(name, text):
+    path = os.path.join(HERE, name)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(path + ".tmp", path)
+
+
+def main():
+    began, today = time.time(), NOW.date().isoformat()
+    with open(os.path.join(HERE, "companies.json"), encoding="utf-8") as f:
+        cfg = json.load(f)
+    old = load("jobs.json", {"jobs": [], "sources": []})
+    state = load("boards.json", {"found_on": "", "boards": {}})
+    boards = state["boards"]  # name -> [day last checked, jobs in India; -1 means the board is gone]
+    if cfg.get("find_companies", True) and state["found_on"] < (NOW - timedelta(days=FIND_EVERY_DAYS)).date().isoformat():
+        try:
+            names, finished = find_boards(began + MINUTES * 60 * 0.4)
+            new = names - boards.keys()
+            boards.update({n: ["", 0] for n in new})
+            print(f"Found {len(new)} new company boards")
+            if finished:
+                state["found_on"] = today
+        except Exception as e:
+            print(f"Could not look for new companies this time: {e}"[:200])
+
+    mine = {f"{k}/{n}" for k in FEEDS for n in cfg.get(k, [])}
+    last_ok = {s["name"]: s.get("last_ok", "") for s in old["sources"]}
+    old_jobs = {}
+    for j in old["jobs"]:
+        old_jobs.setdefault(j["source"], []).append(j)
+    india_only = cfg.get("india_only", True)
+
+    def read(name, fn, arg):
+        """Returns (source record, jobs). One broken source never stops the others."""
+        try:
+            got = [j for j in fn(arg) if safe_url(j["url"]) and (j["india"] or not india_only)]
+            time.sleep(0.5)
+            return {"name": name, "ok": True, "count": len(got), "last_ok": NOW.isoformat()}, got
+        except Exception as e:
+            gone, ok = getattr(e, "code", 0) == 404, last_ok.get(name, "")
+            fresh = ok and not gone and datetime.fromisoformat(ok) > NOW - timedelta(days=KEEP_IF_SOURCE_FAILS_DAYS)
+            got = old_jobs.get(name, []) if fresh else []
+            msg = "not found: check the company name" if gone else str(e)[:140] if isinstance(e, ValueError) else f"{type(e).__name__}: {e}"[:140]
+            return {"name": name, "ok": False, "gone": gone, "count": len(got), "last_ok": ok, "error": msg}, got
+
+    def board(name):
+        kind, company = name.split("/", 1)
+        return read(name, FEEDS[kind], company)
+
+    always = sorted(mine | {n for n, v in boards.items() if v[1] > 0})
+    retry = (NOW - timedelta(days=60)).date().isoformat()
+    turns = sorted((n for n, v in boards.items() if n not in mine and (v[1] == 0 and v[0] < today or v[1] < 0 and v[0] < retry)), key=lambda n: (boards[n][0], hash(n)))
+    results = []
+    with ThreadPoolExecutor(6) as pool:
+        results += pool.map(board, always)
+        results += pool.map(lambda f: read("rss/" + f["name"], rss, f), cfg.get("rss", []))
+        results += pool.map(lambda u: read("page/" + u, career_page, u), cfg.get("career_pages", []))
+        for i in range(0, len(turns), 60):
+            if time.time() > began + MINUTES * 60:
+                break
+            results += pool.map(board, turns[i:i + 60])
+
+    jobs, sources = [], []
+    for s, got in results:
+        name, board_of_mine = s["name"], s["name"] in mine
+        gone = s.pop("gone", False)
+        if name.split("/")[0] in FEEDS:
+            if s["ok"]:
+                boards[name] = [today, s["count"]]
+            elif gone:
+                boards[name] = [today, -1]
+            else:
+                boards[name] = [today, boards.get(name, ["", 0])[1]]
+        if s["count"] or board_of_mine or name.startswith(("rss/", "page/")):
+            sources.append(s)
+            print(f"{'ok  ' if s['ok'] else 'FAIL'} {name}: {s['count']} jobs {s.get('error', '')}")
+        jobs += got
+    state["boards"] = dict(sorted(boards.items()))
+    save("boards.json", json.dumps(state, separators=(",", ":")).replace('],"', '],\n"'))
+    if not any(s["ok"] for s, _ in results):
+        sys.exit("Every source failed, so jobs.json was left unchanged.")
+    seen, unique = set(), []
+    for j in sorted(jobs, key=lambda j: j["date"], reverse=True):  # newest copy wins
+        key = (j["company"].lower(), j["title"].lower(), j["location"].lower()) if j["kind"] == "Company" else j["id"]
+        if key not in seen:
+            seen.add(key)
+            unique.append({k: v for k, v in j.items() if k != "india"})
+    known = [v for v in boards.values() if v[1] >= 0]
+    save("jobs.json", json.dumps({
+        "updated": NOW.isoformat(), "boards_known": len(known), "boards_checked": sum(bool(v[0]) for v in known),
+        "cities": CITIES, "states": STATES, "needs_india": sorted(NEEDS_INDIA), "categories": CATEGORIES,  # used by the Refresh button
+        "sources": sorted(sources, key=lambda s: -s["count"]), "jobs": unique}, ensure_ascii=False).replace('}, {"id"', '},\n{"id"'))
+    print(f"Saved {len(unique)} jobs. {len(known)} company boards known, {sum(bool(v[0]) for v in known)} checked so far.")
+
+
+if __name__ == "__main__":
+    main()

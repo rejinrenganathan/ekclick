@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EkClick live jobs</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0c1230,#eef1ff);--mute:light-dark(#4f5878,#a5aed0);--zone:light-dark(#eef2ff,#151b33);--line:light-dark(#cdd6f5,#2c365e);--link:light-dark(#1240e0,#9db4ff)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding-bottom:40px}
+h1,h3,p{margin:0}h1{font-size:30px;line-height:1.1}h3{font-size:18px;line-height:1.25}.wrap{max-width:1100px;margin:auto;padding-inline:16px}
+header{background:#1240e0;color:#fff;padding:18px 0}#refresh{background:#fff;color:#1240e0;border-color:#fff;font-weight:600}#refresh:disabled{opacity:.6}.new{background:#1240e0;color:#fff;border-radius:4px;padding:1px 7px;font-size:13px;vertical-align:2px}.mute{color:var(--mute);font-size:14px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+form{background:var(--zone);border-radius:12px;padding:14px;margin:18px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.full{grid-column:1/-1}
+label{font-size:14px;font-weight:500}input,select,button,.btn{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:9px 11px}label>*{display:block;width:100%;margin-top:4px;font-weight:400}
+button{cursor:pointer}.btn{background:#1240e0;border-color:#1240e0;color:#fff;text-decoration:none;font-weight:600;display:inline-block}a{color:var(--link)}:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.job{border-bottom:1px solid var(--line);padding:16px 0;display:grid;gap:8px}button[aria-pressed=true]{background:var(--ink);color:var(--bg)}summary{cursor:pointer;padding:12px 0;color:var(--link)}li{margin-bottom:8px;overflow-wrap:anywhere}
+@media(min-width:800px){form{grid-template-columns:repeat(4,minmax(0,1fr))}.job{grid-template-columns:minmax(0,1fr) auto;align-items:center}}
+</style></head><body>
+<header><div class="wrap"><h1>EkClick live jobs</h1><p id="when">Loading jobs…</p><div class="row" style="margin-top:12px"><button id="refresh" disabled>Refresh jobs</button><span id="msg" role="status"></span></div></div></header>
+<main class="wrap"><form id="f">
+<label class="full">Job title or company<input id="q" type="search"></label>
+<label>Category<select id="category"></select></label><label>Employer<select id="kind"></select></label>
+<label>State<select id="state"></select></label><label>District<select id="district"></select></label>
+<label>Your experience<select id="years"><option value="">Any</option><option value="0">Fresher</option><option value="1">1 year</option><option value="2">2 years</option><option value="3">3 years</option><option value="5">5 years</option><option value="8">8 years</option></select></label>
+<label>Work type<select id="mode"></select></label>
+<label>Salary<select id="pay"><option value="">All jobs</option><option value="1">Salary shown only</option></select></label>
+<label>My list<select id="mine"><option value="">All jobs</option><option value="new">New since refresh</option><option value="saved">Saved</option><option value="applied">Applied</option></select></label></form>
+<strong id="count" aria-live="polite"></strong><div id="list"></div><button id="more" style="width:100%;margin-top:16px" hidden>Show more jobs</button>
+<details open><summary>Government job sites to check directly</summary><ul>
+<li><a target="_blank" rel="noopener" href="https://ncs.gov.in/job-listing">National Career Service</a>: government and private jobs, by the Labour Ministry</li>
+<li><a target="_blank" rel="noopener" href="https://upsc.gov.in/advertisements/">UPSC</a>: central government posts</li>
+<li><a target="_blank" rel="noopener" href="https://ssc.gov.in/">Staff Selection Commission</a>: central government staff posts</li>
+<li><a target="_blank" rel="noopener" href="https://www.ibps.in/">IBPS</a>: public sector bank jobs</li>
+<li><a target="_blank" rel="noopener" href="https://www.employmentnews.gov.in/newemp/AllJobs.aspx?k=All">Employment News</a>: weekly notices from many departments</li></ul></details>
+<details><summary>Where these jobs come from</summary><ul id="src"></ul></details></main>
+<script>{
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),uniq=a=>[...new Set(a)].filter(Boolean).sort();
+let J=[],n=25,M={};try{M=JSON.parse(localStorage.getItem('ekjobs'))||{}}catch{}
+const opt=(id,a)=>{const v=$(id).value;$(id).innerHTML='<option value="">All</option>'+a.map(x=>`<option>${esc(x)}</option>`).join('');if(a.includes(v))$(id).value=v};
+function menus(){opt('#category',uniq(J.map(j=>j.category)));opt('#kind',uniq(J.map(j=>j.kind)));opt('#mode',uniq(J.map(j=>j.mode)));opt('#state',uniq(J.flatMap(j=>j.places.map(p=>p[0]))));const s=$('#state').value;opt('#district',uniq(J.flatMap(j=>j.places.filter(p=>!s||p[0]==s).map(p=>p[1]))))}
+function draw(){const v=i=>$(i).value,q=v('#q').trim().toLowerCase(),s=v('#state'),d=v('#district'),y=v('#years');
+const f=J.filter(j=>(!q||(j.title+' '+j.company).toLowerCase().includes(q))&&['category','kind','mode'].every(k=>!v('#'+k)||j[k]==v('#'+k))&&(!s&&!d||j.location=='All India'||j.places.some(p=>(!s||p[0]==s)&&(!d||p[1]==d)))&&(y===''||j.years==null||j.years<=+y)&&(!v('#pay')||j.pay)&&(!v('#mine')||(v('#mine')=='new'?j.fresh:M[j.id]==v('#mine'))));
+$('#count').textContent=f.length+(f.length==1?' job':' jobs')+', newest first';
+$('#list').innerHTML=f.slice(0,n).map(j=>`<div class="job"><div><h3>${esc(j.title)}${j.fresh?' <span class="new">New</span>':''}</h3>${esc(j.company)}, ${esc(j.location||'India')}<p class="mute">${[j.mode,j.years==null?'Experience not given':j.years?j.years+'+ years':'Fresher',j.pay||'Salary not given',j.date&&'Posted '+new Date(j.date+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})].filter(Boolean).map(esc).join(' · ')}</p></div><div class="row"><a class="btn" target="_blank" rel="noopener" href="${/^https:\/\//.test(j.url)?esc(j.url):'#'}">${j.kind=='Government'?'Read notice':'Open and apply'}</a>${['saved','applied'].map(k=>`<button data-id="${esc(j.id)}" data-k="${k}" aria-pressed="${M[j.id]==k}">${k=='saved'?'Save':'Applied'}</button>`).join('')}</div></div>`).join('')||'<p style="padding:24px 0">No jobs match. Clear a filter or two.</p>';$('#more').hidden=f.length<=n}
+$('#f').addEventListener('submit',e=>e.preventDefault());$('#f').addEventListener('input',e=>{if(e.target.id=='state')$('#district').value='';menus();n=25;draw()});$('#more').onclick=()=>{n+=25;draw()};
+$('#list').addEventListener('click',e=>{const{id,k}=e.target.dataset;if(!id)return;if(M[id]==k)delete M[id];else M[id]=k;try{localStorage.setItem('ekjobs',JSON.stringify(M))}catch{}draw()});
+
+/* daily list */
+let D=null;
+async function daily(){const r=await fetch('jobs.json',{cache:'no-cache'});if(!r.ok)throw 0;return r.json()}
+function show(d){D=d;J=d.jobs;$('#when').textContent=`${J.length.toLocaleString('en-IN')} jobs. Full update ${new Date(d.updated).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}`;
+$('#src').innerHTML=`<li>${d.boards_checked} of ${d.boards_known} known company boards checked so far. More are checked every day.</li>`+d.sources.slice(0,400).map(s=>`<li>${esc(s.name)}: ${s.ok?s.count+' jobs':'failed ('+esc(s.error)+')'}</li>`).join('');menus();draw()}
+
+/* Refresh button: reads the companies' own feeds from this phone */
+const has=(p,t)=>new RegExp('(^|[^a-z])(?:'+p+')(?![a-z])','i').test(t),lit=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function where(loc,known){const india=known||has('india',loc),out=[];for(const[c,[dist,state]]of Object.entries(D.cities)){const t=c=='mumbai'?loc.replace(/navi mumbai/gi,''):loc;if(has(lit(c),t)&&(india||!D.needs_india.includes(c)||state.toLowerCase()!=c&&has(lit(state),loc))&&!out.some(p=>p[1]==dist))out.push([state,dist])}
+for(const s of D.states)if(has(lit(s),loc)&&(india||s!='Delhi')&&!out.some(p=>p[0]==s))out.push([s,'']);return{india:india||out.length>0,places:out}}
+const READ={
+greenhouse:{url:n=>`https://boards-api.greenhouse.io/v1/boards/${n}/jobs`,list:d=>d.jobs.map(j=>({id:j.id,title:j.title,company:j.company_name,location:j.location?.name||'',url:j.absolute_url,date:(j.first_published||j.updated_at||'').slice(0,10)}))},
+lever:{url:n=>`https://api.lever.co/v0/postings/${n}?mode=json`,list:d=>d.map(j=>({id:j.id,title:j.text,location:(j.categories?.allLocations||[j.categories?.location||'']).join(' / '),url:j.hostedUrl,date:j.createdAt?new Date(j.createdAt).toISOString().slice(0,10):'',known:j.country=='IN',mode:{onsite:'On site',hybrid:'Hybrid',remote:'Remote'}[j.workplaceType]}))},
+ashby:{url:n=>`https://api.ashbyhq.com/posting-api/job-board/${n}?includeCompensation=true`,list:d=>d.jobs.filter(j=>j.isListed!==false).map(j=>{const l=[j,...(j.secondaryLocations||[])];return{id:j.id,title:j.title,location:l.map(x=>x.location||'').join(' / '),url:j.jobUrl,date:(j.publishedAt||'').slice(0,10),known:l.some(x=>/^(india|in)$/i.test((x.address?.postalAddress||x.address||{}).addressCountry||'')),mode:{OnSite:'On site',Hybrid:'Hybrid',Remote:'Remote'}[j.workplaceType],pay:j.compensation?.compensationTierSummary}})}};
+async function board(name,signal){const i=name.indexOf('/'),R=READ[name.slice(0,i)],t=AbortSignal.timeout?AbortSignal.timeout(20000):null,c=new AbortController();signal.addEventListener('abort',()=>c.abort());t?.addEventListener('abort',()=>c.abort());
+const r=await fetch(R.url(encodeURIComponent(name.slice(i+1))),{signal:c.signal});if(!r.ok)throw 0;const old=new Map(J.filter(j=>j.source==name).map(j=>[j.id,j])),co=[...old.values()][0]?.company||name.slice(i+1),seen=new Set(),out=[];
+for(const x of R.list(await r.json())){const id=name+':'+x.id,o=old.get(id);if(o){out.push(o);continue}const w=where(x.location,x.known);if(!w.india||!/^https:\/\//.test(x.url||''))continue;const title=String(x.title).trim(),k=title.toLowerCase()+'|'+x.location.toLowerCase();if(seen.has(k)||[...old.values()].some(j=>(j.title+'|'+j.location).toLowerCase()==k))continue;seen.add(k);
+out.push({id,source:name,kind:'Company',title,company:x.company||co,location:x.location,places:w.places,category:(D.categories.find(c=>has(c[1],title))||['Other'])[0],mode:x.mode||(has('remote',x.location+' '+title)?'Remote':''),years:null,pay:x.pay||'',date:x.date,url:x.url,fresh:true})}return out}
+let stop=null;
+$('#refresh').onclick=async()=>{const b=$('#refresh'),m=$('#msg');if(stop){stop.abort();return}stop=new AbortController();const sig=stop.signal;b.textContent='Stop';m.textContent='Checking…';
+try{const d=await daily();if(d.updated!=D?.updated)show(d)}catch{}
+if(!D){m.textContent='No job list yet. Run "Collect jobs" in GitHub first.';b.textContent='Refresh jobs';stop=null;return}
+const all=D.sources.filter(s=>s.count&&READ[s.name.split('/')[0]]).map(s=>s.name),todo=all.slice(0,150);let i=0,done=0,bad=0,added=0,closed=0;J.forEach(j=>delete j.fresh);const got=new Map();
+await Promise.all(Array.from({length:5},async()=>{while(i<todo.length&&!sig.aborted){const n=todo[i++];try{got.set(n,await board(n,sig))}catch{if(!sig.aborted)bad++}m.textContent=`Checked ${++done} of ${todo.length} companies`}}));
+for(const[n,l]of got){const before=J.filter(j=>j.source==n),ids=new Set(l.map(j=>j.id));added+=l.filter(j=>j.fresh).length;closed+=before.filter(j=>!ids.has(j.id)).length}
+J=J.filter(j=>!got.has(j.source)).concat(...got.values()).sort((a,b)=>(b.date||'').localeCompare(a.date||''));D.jobs=J;menus();n=25;draw();
+m.textContent=`${added} new, ${closed} closed. ${got.size} of ${all.length} companies checked just now.`+(bad?` ${bad} did not answer; their jobs are from the daily update.`:'');b.textContent='Refresh jobs';stop=null};
+daily().then(show).catch(()=>{$('#when').textContent='No jobs yet. Run "Collect jobs" in the Actions tab first.'}).finally(()=>$('#refresh').disabled=false);
+}</script></body></html>

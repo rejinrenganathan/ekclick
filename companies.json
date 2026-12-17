@@ -1,0 +1,11 @@
+{
+  "india_only": true,
+  "find_companies": true,
+  "career_pages": [],
+  "greenhouse": ["stripe", "phonepe", "postman", "groww", "databricks", "okta", "mongodb", "figma", "elastic", "samsara", "gitlab", "datadog", "airbnb", "celonis", "coinbase", "amplitude", "toast", "druva", "rubrik"],
+  "lever": ["cred", "meesho", "paytm", "upstox", "mindtickle"],
+  "ashby": ["sarvam", "harvey", "cartesia", "sensortower"],
+  "rss": [
+    {"name": "UPSC", "url": "https://www.upsc.gov.in/rss-feed/", "must_include": ["advertisement no", "advt"], "skip": ["result", "marks", "corrigendum", "notice regarding"], "apply": "https://upsconline.nic.in/", "keep_days": 30}
+  ]
+}
