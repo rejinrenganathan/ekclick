@@ -280,7 +280,7 @@ def country_name(c):
     for name, words in ABROAD.items():
         if word(words, c):
             return name
-    return c[:40]
+    return "India" if c.upper() == "IN" else c[:40]
 
 
 def pay_in(text):
@@ -755,7 +755,7 @@ def main():
         results += pool.map(lambda f: read("rss/" + f["name"], rss, f), cfg.get("rss", []))
         results += pool.map(lambda p: read("notices/" + p["name"], notice_page, p), cfg.get("notice_pages", []))
         results.append(read("notices/listed", lambda items: listed_notices(items, districts), cfg.get("notices", [])))
-        results += pool.map(lambda u: read("page/" + u, career_page, u), cfg.get("career_pages", []))
+        results += pool.map(lambda u: read("page/" + u, career_page, u), sorted({*cfg.get("career_pages", []), *state.get("pages", [])}))
         for i in range(0, len(turns), 60):
             if time.time() > began + MINUTES * 60:
                 break
