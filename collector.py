@@ -90,6 +90,11 @@ puducherry,pondicherry|Puducherry|Puducherry
     for n in names.split(","):
         CITIES[n] = (district, state)
 STATES = sorted({s for _, s in CITIES.values()} | {"Himachal Pradesh", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Sikkim", "Tripura", "Arunachal Pradesh", "Ladakh"})
+try:
+    with open(os.path.join(HERE, "districts.json"), encoding="utf-8") as _f:
+        DISTRICTS = {st: [n.strip().partition("=")[0] for n in names.split(",")] for st, names in json.load(_f).items()}
+except OSError:
+    DISTRICTS = {}
 NEEDS_INDIA = {"salem", "hyderabad", "delhi"}  # also names of places in other countries
 
 CATEGORIES = [  # first match wins
@@ -146,7 +151,8 @@ def places_in(location, known_india=False):
                 found.append([state, district])
     for state in STATES:
         if word(re.escape(state), loc) and (india or state != "Delhi") and not any(p[0] == state for p in found):
-            found.append([state, ""])
+            named = [d for d in DISTRICTS.get(state, []) if word(re.escape(d), loc)]  # such as "Sonipat, Haryana"
+            found += [[state, d] for d in named] or [[state, ""]]
     return india or bool(found), found
 
 
@@ -644,7 +650,7 @@ def main():
     known = [v for v in boards.values() if v[1] >= 0]
     save("jobs.json", json.dumps({
         "updated": NOW.isoformat(), "boards_known": len(known), "boards_checked": sum(bool(v[0]) for v in known),
-        "districts_known": sum(bool(v[0]) for v in sites.values()), "cities": CITIES, "states": STATES, "needs_india": sorted(NEEDS_INDIA), "categories": CATEGORIES,  # used by the Refresh button
+        "districts_known": sum(bool(v[0]) for v in sites.values()), "districts": DISTRICTS, "cities": CITIES, "states": STATES, "needs_india": sorted(NEEDS_INDIA), "categories": CATEGORIES,  # used by the Refresh button
         "sources": sorted(sources, key=lambda s: -s["count"]), "jobs": unique}, ensure_ascii=False).replace('}, {"id"', '},\n{"id"'))
     print(f"Saved {len(unique)} jobs. {len(known)} company boards known, {sum(bool(v[0]) for v in known)} checked so far.")
 
