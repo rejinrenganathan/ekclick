@@ -106,20 +106,32 @@ DISTRICT_STATE = {d: v[0] for d, v in _count.items() if len(v) == 1 and len(d) >
 NEEDS_INDIA = {"salem", "hyderabad", "delhi"}  # also names of places in other countries
 
 CATEGORIES = [  # first match wins
-    ("Healthcare", r"nurse|nursing|doctor|medical officer|pharmacist|lab(?:oratory)? technician|physician|anm|radiographer|audiologist|physiotherapist|veterinary|paramedic|dental|health (?:visitor|worker|inspector)|siddha|ayush|hospital worker|health society|health mission|medical|hospital|nhm"),
-    ("Teaching", r"teachers?|teaching|lecturer|professor|tutor|faculty|special educator|coach|school"),
-    ("Drivers, trades and helpers", r"drivers?|helpers?|cook|watchman|watchmen|security guard|cleaner|sweeper|sanitary|electrician|plumber|fitter|welder|mechanic|carpenter|machine operator|attenders?|attendants?|kotwals?|peon|multi ?-?purpose (?:helper|worker|staff)|mts|delivery (?:partner|executive|associate)"),
-    ("Village, welfare and office posts", r"panchayat|village|anganwadi|block co-?ordinator|office assistant|data entry|typist|clerk|steno(?:grapher)?|counsell?ors?|case worker|social worker|protection (?:officer|unit)|support persons?|law officers?|child helpline|one stop cent(?:er|re)|livelihoods?"),
-    ("Internships", r"intern|internship|trainee|apprentice"),
+    ("Police, defence and security", r"police|constable|home guard|army|navy|air ?force|fire ?(?:man|men|service)|jail|prison|security (?:guard|officer|supervisor)|watchm[ae]n|ex-?servicem[ae]n"),
+    ("Doctors, nurses and health", r"nurse|nursing|doctor|medical|pharmacist|pharmacy|pharma|physician|surgeon|anm|radiographer|audiologist|physiotherap(?:y|ist)|paramedic|dental|dentist|health (?:visitor|worker|inspector|society|mission|officer)|siddha|ayush|hospital|nhm|clinical|therapist|asha workers?|lab(?:oratory)? (?:technician|assistant)"),
+    ("Teaching and training", r"teachers?|teaching|lecturer|professor|tutor|faculty|educator|school|instructor|trainer|tgt|pgt"),
+    ("Drivers and delivery", r"drivers?|delivery (?:partner|executive|associate|boy)|rider|courier|chauffeur"),
+    ("Electrician, ITI and trades", r"electrician|plumber|fitter|welder|mechanic|carpenter|machinist|turner|painter|iti|lineman|wireman|hvac"),
+    ("Hotel, kitchen and travel", r"cook|chef|kitchen|hotel|waiter|steward|housekeeping|barista|restaurant|hospitality|travel|tour"),
+    ("Helpers and cleaning", r"helpers?|cleaner|sweeper|sanitary|attenders?|attendants?|peon|multi ?-?purpose (?:helper|worker|staff)|mts|labour(?:er)?|gardener|kotwals?|caretaker"),
+    ("Village and welfare posts", r"panchayat|village|anganwadi|block co-?ordinator|counsell?ors?|case worker|social workers?|protection (?:officer|unit|office)|support persons?|child helpline|one stop cent(?:er|re)|livelihoods?|juvenile"),
+    ("Law", r"advocates?|lawyer|legal|counsel|law officers?|paralegal"),
+    ("Office and data entry", r"data entry|typist|clerk|steno(?:grapher)?|office assistant|office admin(?:istrator)?|receptionist|front (?:desk|office)|executive assistant|administrative|secretary|back office|record keeper"),
+    ("Construction and civil", r"civil (?:engineer|works?)|site engineer|construction|surveyor|quantity survey|overseer|draughtsman|autocad|road safety"),
+    ("Factory and production", r"production|manufacturing|factory|plant|machine operator|assembly|quality (?:inspector|control)|mechanical|electrical engineer|maintenance|industrial|automotive|process engineer"),
+    ("Farming, animals and environment", r"agricultur\w*|farm(?:er|ing)?|horticultur\w*|veterinary|fisheries|forest|dairy|krishi|environment(?:al)?|sustainability"),
+    ("Banking and insurance", r"bank(?:ing)?|insurance|loans?|lending|credit|collections?|underwrit\w*|branch (?:manager|relationship)|relationship manager|actuar\w*"),
+    ("Internships and trainees", r"intern|internship|trainee|apprentice(?:ship)?"),
     ("Data and AI", r"data|machine learning|ml|ai|analytics|analyst|scientist|bi"),
-    ("IT and software", r"software|developer|engineer|engineering|sre|devops|frontend|backend|full ?stack|android|ios|qa|sdet|security|architect|technical|technology|it|cloud"),
-    ("Design", r"design|designer|ux|ui|creative"),
+    ("Design and media", r"design|designer|ux|ui|creative|video|photograph\w*|animat\w*|journalist|editor|content|writer|copywriter"),
+    ("IT and software", r"software|developer|engineer|engineering|sre|devops|frontend|backend|full ?stack|android|ios|qa|sdet|security|architect|technical|technology|it|cloud|programmer|computer"),
     ("Product and projects", r"product|program|project|scrum"),
-    ("Customer support", r"support|customer|service desk|helpdesk"),
-    ("Sales and marketing", r"sales|account executive|account manager|marketing|growth|brand|business development|partnerships?|content|writer|seo|social|category|merchant"),
-    ("Finance and legal", r"finance|financial|accounts?|accounting|accountant|audit|tax|payroll|treasury|legal|counsel|compliance|risk|collections?|lending|credit"),
-    ("HR and admin", r"hr|human resources|people|recruiter|recruiting|talent|admin|administrative|office|workplace"),
-    ("Operations", r"operations?|supply|logistics|warehouse|delivery|procurement|fulfil+ment|manager|lead|associate"),
+    ("Customer support and calls", r"support|customer|service desk|helpdesk|call cent(?:er|re)|telecaller|bpo|voice process"),
+    ("Sales and marketing", r"sales|account (?:executive|manager|director)|marketing|growth|brand|business development|partnerships?|seo|social media|merchandis\w*|field executive"),
+    ("Shops and retail", r"store|retail|cashier|shop|showroom|category"),
+    ("Accounts and finance", r"finance|financial|accounts?|accounting|accountant|audit|auditor|tax|payroll|treasury|compliance|risk"),
+    ("HR and hiring", r"hr|human resources|people|recruiter|recruiting|recruitment executive|talent"),
+    ("Warehouse and logistics", r"supply|logistics|warehouse|inventory|procurement|fulfil+ment|shipping|fleet"),
+    ("Managers and operations", r"operations?|manager|lead|associate|director|head|supervisor|coordinator"),
 ]
 
 
@@ -417,14 +429,14 @@ def iso(text, month_first=False):
         return ""
 
 
-GOVERNMENT_CATEGORIES = {"Healthcare", "Teaching", "Drivers, trades and helpers", "Village, welfare and office posts", "Finance and legal"}
+NOT_FOR_GOVERNMENT = {"Other", "Managers and operations", "Product and projects", "Sales and marketing", "HR and hiring", "Shops and retail", "Design and media", "Customer support and calls", "Data and AI", "Factory and production", "Warehouse and logistics"}
 
 
 def notice(source, title, org, location, places, url, date, last, **extra):
     """One government vacancy notice. 'last' is the last date to apply."""
     kind = category(title + " " + org if source == "notices/listed" else title)
     return {"id": f"{source}:{url}#{title[:60]}", "source": source, "kind": "Government", "title": title, "company": org, "location": location, "india": True,
-            "places": places, "category": kind if kind in GOVERNMENT_CATEGORIES else "Other government posts", "mode": "", "years": None, "pay": "",
+            "places": places, "category": "Other government posts" if kind in NOT_FOR_GOVERNMENT else kind, "mode": "", "years": None, "pay": "",
             "date": date, "last": last, "url": url, **extra}
 
 
