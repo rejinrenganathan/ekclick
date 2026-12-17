@@ -1,44 +1,16 @@
 name: Collect jobs
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: [collector.py, notice_details.py, companies.json, districts.json, index.html, .github/workflows/collect.yml]
-  schedule:
-    - cron: "17 1,13 * * *"
 permissions:
   contents: write
-  pages: write
-  id-token: write
-concurrency: collect
 jobs:
-  collect:
+  probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
-      - name: Install notice reading tools
-        continue-on-error: true
-        run: sudo apt-get update -q && sudo apt-get install -yq poppler-utils tesseract-ocr tesseract-ocr-tam
-      - run: python3 collector.py
-      - name: Read notice details
-        continue-on-error: true
-        run: python3 notice_details.py
-      - name: Save the new list
-        run: |
+      - run: python3 -u probe.py
+      - run: |
           git config user.name "job collector"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add jobs.json boards.json
-          [ -f details.json ] && git add details.json
-          git diff --cached --quiet || git commit -m "Update jobs"
-          git pull --rebase origin "$GITHUB_REF_NAME"
-          git push origin "HEAD:$GITHUB_REF_NAME"
-          mkdir site && cp index.html jobs.json site/
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: site
-      - id: deploy
-        uses: actions/deploy-pages@v4
+          git add texts && git commit -qm "Trial" && git push origin HEAD:sources-trial
