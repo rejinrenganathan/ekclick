@@ -632,5 +632,23 @@
 "by post"
 ]
 }
+},
+"https://cdn.s3waas.gov.in/s3c81e728d9d4c2f636f067f89cc14862c/uploads/2026/12/17975090581025.pdf": {
+"v": 1,
+"d": {
+"pay": "₹10,000 to ₹60,000 a month",
+"study": [
+"10th pass",
+"12th pass",
+"Diploma",
+"Degree",
+"Master's degree",
+"Driving licence"
+],
+"how": [
+"by post"
+],
+"term": "Contract or temporary"
+}
 }
 }
