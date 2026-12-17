@@ -1,0 +1,37 @@
+name: Collect jobs
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [collector.py, companies.json, index.html, .github/workflows/collect.yml]
+  schedule:
+    - cron: "17 1,13 * * *"
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency: collect
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 collector.py
+      - name: Save the new list
+        run: |
+          git config user.name "job collector"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add jobs.json boards.json
+          git diff --cached --quiet || git commit -m "Update jobs"
+          git pull --rebase
+          git push
+          mkdir site && cp index.html jobs.json site/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
