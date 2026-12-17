@@ -37,10 +37,11 @@ def overpass(query):
         for wait in (20, 0):
             try:
                 req = urllib.request.Request(host, data=urllib.parse.urlencode({"data": query}).encode(), headers={"User-Agent": c.AGENT + " (github.com/rejinrenganathan/ekclick)"})
-                with urllib.request.urlopen(req, timeout=330) as r:
+                with urllib.request.urlopen(req, timeout=150) as r:
                     return json.loads(r.read())["elements"]
             except Exception as e:
                 last = e
+                print(f"  {host.split('/')[2]}: {type(e).__name__} {e}"[:160])
                 time.sleep(wait)
     raise last
 
@@ -60,20 +61,27 @@ def match_district(state, name):
 
 def read_map(state):
     """Places with a website, district by district."""
-    found, district, unknown = {}, "", []
-    query = f'''[out:json][timeout:300];area["ISO3166-2"="IN-{CODES[state]}"]->.s;rel(area.s)["boundary"="administrative"]["admin_level"="5"]->.d;
-foreach.d->.x(.x out tags;.x map_to_area->.a;(nwr(area.a)["website"]["name"];nwr(area.a)["contact:website"]["name"];);out tags;);'''
-    for e in overpass(query):
-        t = e.get("tags", {})
-        if t.get("boundary") == "administrative":
-            if t.get("admin_level") == "5":
-                name = t.get("name:en") or t.get("name") or ""
-                district = match_district(state, name)
-                if not district:
-                    unknown.append(name)
+    found, unknown, failed = {}, [], []
+    districts = overpass(f'[out:json][timeout:120];area["ISO3166-2"="IN-{CODES[state]}"]->.s;rel(area.s)["boundary"="administrative"]["admin_level"="5"];out tags;')
+    rows = []
+    for rel in districts:
+        name = rel["tags"].get("name:en") or rel["tags"].get("name") or ""
+        district = match_district(state, name)
+        if not district:
+            unknown.append(name)
             continue
+        time.sleep(1.5)  # a free public service: one small request at a time
+        try:
+            rows += [(district, e.get("tags", {})) for e in overpass(f'[out:json][timeout:120];area({3600000000 + rel["id"]})->.a;(nwr(area.a)["website"]["name"];nwr(area.a)["contact:website"]["name"];);out tags;')]
+        except Exception as e:
+            failed.append(f"{district} ({type(e).__name__})")
+    if failed:
+        print(f"  Not read in {state}: {', '.join(failed)}")
+    if not rows:
+        raise ValueError(f"no places found in {len(districts)} districts")
+    for district, t in rows:
         kind = next((f"{k}={t[k]}" for k in ("amenity", "healthcare", "shop", "tourism", "office", "industrial", "man_made", "craft", "leisure", "building") if k in t), "")
-        if not district or kind in SKIP_KIND:
+        if kind in SKIP_KIND:
             continue
         url = (t.get("website") or t.get("contact:website")).strip().split(";")[0]
         url = url if re.match(r"https?://", url) else "https://" + url
