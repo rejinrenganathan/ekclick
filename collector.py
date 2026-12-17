@@ -393,7 +393,7 @@ def career_page(url):
 
 DATE = re.compile(r"(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})")
 NOT_A_VACANCY = r"results?|selected|selection list|shortlist(?:ed)?|hall ticket|admit card|answer key|marks?|merit list|provisional list|cancell?ed|cancellation|postponed|tender|quotation|auction|rejected|eligible (?:list|candidates)|lists?|ineligible|claims?|objections?|seniority|engagement order|appointment order|minutes of|land acquisition|gazette|awards?|nominations?|suspension|stay on|revised schedule|guidance programme|admissions?|document verification|post adjustment|office orders?|order under|regarding joining|joining the post|nivida|pariksha|corrigendum|exam(?:ination)? date|skill test|interview (?:date|schedule)"
-NOT_A_VACANCY_HINDI = re.compile("सूची|परिणाम|दावा|आपत्ति|निविदा|निरस्त|स्थगित|चयनित|यादी|निकाल")
+NOT_A_VACANCY_HINDI = re.compile("सूची|परिणाम|दावा|आपत्ति|निविदा|निरस्त|स्थगित|चयनित|यादी|निकाल|ତାଲିକା|ଆପତ୍ତି|ଅଯୋଗ୍ୟ|ଫଳାଫଳ|ଚୟନ ହୋଇ|జాబితా|ఫలితాలు|তালিকা|ফলাফল")
 
 
 def table_rows(text):
@@ -451,6 +451,8 @@ def quick_get(url):
 
 def district_notices(source, state, district, page, text):
     for cells, links in table_rows(text):
+        if cells and re.fullmatch(r"\d{0,4}[.)]?", cells[0]):
+            cells = cells[1:]  # serial number column
         dated = [i for i, c in enumerate(cells) if DATE.fullmatch(c)]
         if len(cells) < 3 or not dated or dated[0] == 0:
             continue
@@ -488,7 +490,7 @@ def district_site(job):
 
     if known:
         return finish(known, read_page(known))
-    for end in [STATE_SITES[state]] * (state in STATE_SITES) + ["nic.in", "gov.in"]:
+    for end in ([STATE_SITES[state]] if state in STATE_SITES else []) + ["nic.in", "gov.in"]:
         home = f"https://{slug}.{end}/"
         try:
             if not allowed(home + "notice_category/recruitment/"):
@@ -496,7 +498,8 @@ def district_site(job):
         except Exception as e:  # no such site, or it does not answer: try the next address
             error = error or e
             continue
-        for path in ("notice_category/recruitment/", "en/notice_category/recruitment/"):
+        paths = ("notice_category/recruitment/", "en/notice_category/recruitment/")
+        for path in reversed(paths) if state == "Odisha" else paths:  # Odisha pages open in Odia; prefer English
             try:
                 return finish(home + path, read_page(home + path))
             except Exception as e:
