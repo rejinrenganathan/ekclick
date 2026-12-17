@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import collector as c
 
-VERSION = 1        # raise this to read every notice again after changing the rules
+VERSION = 2        # raise this to read every notice again after changing the rules
 MINUTES = 15
 LANG = {"Tamil Nadu": "tam+eng"}
 os.environ["OMP_THREAD_LIMIT"] = "1"
@@ -115,6 +115,8 @@ def extract(text):
         d["posts"] = 0  # several kinds of post, so one number would mislead
     if re.search(r"ஒப்பந்த|தற்காலிக|தொகுப்பூதிய|contract|temporary", t, re.I):
         d["term"] = "Contract or temporary"
+    if c.subjects(t):
+        d["subjects"] = c.subjects(t)  # only used by the search box
     phones = re.findall(r"(?<!\d)(0\d{2,4}[\s-]{1,3}\d{6,8}|[6-9]\d{9})(?!\d)", t)
     if phones:
         d["phone"] = re.sub(r"\s+", " ", phones[0])

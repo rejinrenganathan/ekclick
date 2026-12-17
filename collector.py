@@ -83,7 +83,20 @@ ludhiana|Ludhiana|Punjab
 amritsar|Amritsar|Punjab
 dehradun|Dehradun|Uttarakhand
 panaji|North Goa|Goa
-nagercoil,kanyakumari,kanniyakumari|Kanyakumari|Tamil Nadu
+avadi,ambattur,thiruttani,tiruttani,poonamallee|Tiruvallur|Tamil Nadu
+sriperumbudur,padappai,oragadam,kanchipuram|Kancheepuram|Tamil Nadu
+tambaram,guduvanchery,mahindra city,maraimalai nagar|Chengalpattu|Tamil Nadu
+kumbakonam|Thanjavur|Tamil Nadu
+karaikudi|Sivaganga|Tamil Nadu
+pollachi,mettupalayam|Coimbatore|Tamil Nadu
+sivakasi,rajapalayam|Virudhunagar|Tamil Nadu
+kovilpatti|Thoothukudi|Tamil Nadu
+palani,oddanchatram|Dindigul|Tamil Nadu
+gobichettipalayam,perundurai|Erode|Tamil Nadu
+thanjavur,tanjore|Thanjavur|Tamil Nadu
+tirupur,tiruppur|Tiruppur|Tamil Nadu
+ambur,vaniyambadi|Tirupathur|Tamil Nadu
+nagercoil,marthandam,colachel,thuckalay,kanyakumari,kanniyakumari|Kanyakumari|Tamil Nadu
 ootacamund,ooty,nilgiris|Nilgiris|Tamil Nadu
 tuticorin|Thoothukudi|Tamil Nadu
 srinagar|Srinagar|Jammu and Kashmir
@@ -116,7 +129,8 @@ CATEGORIES = [  # first match wins
     ("Village and welfare posts", r"panchayat|village|anganwadi|block co-?ordinator|counsell?ors?|case worker|social workers?|protection (?:officer|unit|office)|support persons?|child helpline|one stop cent(?:er|re)|livelihoods?|juvenile"),
     ("Law", r"advocates?|lawyer|legal|counsel|law officers?|paralegal"),
     ("Office and data entry", r"data entry|typist|clerk|steno(?:grapher)?|office assistant|office admin(?:istrator)?|receptionist|front (?:desk|office)|executive assistant|administrative|secretary|back office|record keeper"),
-    ("Construction and civil", r"civil (?:engineer|works?)|site engineer|construction|surveyor|quantity survey|overseer|draughtsman|autocad|road safety"),
+    ("Construction and civil", r"civil (?:engineer\w*|works?)|engineer \(civil\)|site engineer|construction|surveyor|quantity survey|overseer|draughtsman|autocad|road safety"),
+    ("Electrical and mechanical engineering", r"engineer \((?:electrical|mechanical)\)|(?:electrical|mechanical|electronics) engineer\w*"),
     ("Factory and production", r"production|manufacturing|factory|plant|machine operator|assembly|quality (?:inspector|control)|mechanical|electrical engineer|maintenance|industrial|automotive|process engineer"),
     ("Farming, animals and environment", r"agricultur\w*|farm(?:er|ing)?|horticultur\w*|veterinary|fisheries|forest|dairy|krishi|environment(?:al)?|sustainability"),
     ("Banking and insurance", r"bank(?:ing)?|insurance|loans?|lending|credit|collections?|underwrit\w*|branch (?:manager|relationship)|relationship manager|actuar\w*"),
@@ -249,6 +263,66 @@ def ashby(name):
                    (j.get("compensation") or {}).get("compensationTierSummary") or "", india)
 
 
+SUBJECTS = ["civil engineering", "mechanical engineering", "electrical engineering", "computer science", "computer application", "agriculture", "commerce", "tally", "autocad", "social work", "sociology", "psychology", "counselling", "nursing", "pharmacy", "siddha", "ayurveda", "homoeopathy", "yoga", "naturopathy", "physiotherapy", "lab technician", "dmlt", "optometry", "radiology", "data entry", "typing", "public health", "microbiology", "biotechnology", "law", "library", "tamil", "english", "mathematics", "draughtsman", "surveyor", "iti", "diploma", "driving licence"]
+
+
+def subjects(text, most=8):
+    found = [w for w in SUBJECTS if re.search(r"(?<![a-z])" + w.replace(" ", r"\s+") + r"(?![a-z])", text, re.I)]
+    return " ".join(found) if len(found) <= most else ""
+
+
+ABROAD = {"United Arab Emirates": r"united arab emirates|uae|dubai|abu dhabi|sharjah|ajman", "Saudi Arabia": r"saudi arabia|ksa|riyadh|jeddah|dammam", "Qatar": r"qatar|doha",
+          "Kuwait": r"kuwait", "Oman": r"oman|muscat", "Bahrain": r"bahrain|manama", "Singapore": r"singapore", "Malaysia": r"malaysia|kuala lumpur|johor"}
+
+
+def country_name(c):
+    c = plain(c)
+    for name, words in ABROAD.items():
+        if word(words, c):
+            return name
+    return c[:40]
+
+
+def pay_in(text):
+    m = re.search(r"(?:salary|ctc|stipend)[^:\n]{0,25}:\s*((?:₹|rs\.?|inr|aed|sar|qar|omr|kwd|bhd|sgd|s\$|myr|rm)?\s?\d[\d,.]*\s?k?(?:\s?(?:-|–|to)\s?(?:₹|rs\.?|inr|aed|sar|qar|omr|kwd|bhd|sgd|s\$|myr|rm)?\s?\d[\d,.]*\s?k?)?\s?(?:aed|sar|qar|omr|kwd|bhd|sgd|lpa|lakhs?)?(?:\s?(?:/|per|a)\s?(?:month|annum|year|day))?)", text, re.I)
+    value = m.group(1).strip(" .,") if m else ""
+    return value if re.search(r"\d{2}", value) and (re.search(r"[₹$]|rs|inr|aed|sar|qar|omr|kwd|bhd|sgd|myr|rm|lpa|lakh|month|annum|year", value, re.I)) else ""
+
+
+def zoho(host):
+    """Career sites made with Zoho Recruit, which many small Indian employers and agencies use."""
+    base = f"https://{host}/jobs/Careers"
+    if not allowed(base):
+        raise ValueError("the site does not allow tools on this page")
+    page = get(base).decode("utf-8", "replace")
+    m = re.search(r'<input type="hidden" value="([^"]*)"[^>]{0,40}id="jobs"', page)
+    if not m:
+        raise ValueError("no open job data found on this page")
+    t = re.search(r"<title>(.*?)</title>", page, re.S)
+    title = re.sub(r"^(?:jobs|careers) at ", "", plain(t.group(1)) if t else "", flags=re.I).split(" | ")[-1]
+    company = NAMES.get(host) or (title if title and not re.fullmatch(r"(?:jobs|careers?|jobs & vacancies|.* careers)", title, re.I) and len(title) < 45 else pretty(host.split(".")[0]))
+    oldest = (NOW - timedelta(days=300)).date().isoformat()
+    for j in json.loads(html.unescape(m.group(1))):
+        opened = day(j.get("Date_Opened"))
+        if j.get("Is_Locked") or j.get("Publish") is False or (opened and opened < oldest):
+            continue  # filled, hidden or very old
+        name, text = plain(j.get("Posting_Title") or j.get("Job_Opening_Name")), plain(j.get("Job_Description"))
+        city, state, country = (plain(j.get(k)) for k in ("City", "State", "Country"))
+        country = country_name(country or "India")
+        link = f"{base}/{j['id']}/{re.sub(r'[^A-Za-z0-9]+', '-', name).strip('-')}"
+        home = country == "India"
+        loc = ", ".join(x for x in (city, re.sub("tamilnadu", "Tamil Nadu", state, flags=re.I)) if x) or "India"
+        job = make("zoho/" + host, j["id"], name, company, loc if home else f"{city}, {country}" if city and city != country else country, link, opened, "",
+                   "Remote" if j.get("Remote_Job") else "", plain(j.get("Salary")) or pay_in(text), home, "Company" if home else "Foreign")
+        exp = plain(j.get("Work_Experience"))
+        n = re.search(r"\d+", exp)
+        job["years"] = 0 if word("fresher", exp) else int(n.group()) if n and int(n.group()) < 40 else experience(text)
+        job["tags"] = " ".join(x for x in (plain(j.get("Industry")), subjects(text)) if x)
+        if not home:
+            job.update(india=True, places=[[country, ""]])  # kept for the Foreign tab
+        yield job
+
+
 def rss(feed):
     root = ET.fromstring(get(feed["url"]).strip())
     for item in root.iter("item"):
@@ -268,12 +342,14 @@ def rss(feed):
         yield job
 
 
-FEEDS = {"greenhouse": greenhouse, "lever": lever, "ashby": ashby}
+FEEDS = {"greenhouse": greenhouse, "lever": lever, "ashby": ashby, "zoho": zoho}
+NAMES = {}  # company names for Zoho sites, from companies.json
 NOT_COMPANIES = {"embed", "api", "static", "assets", "_next", "robots.txt", "favicon.ico", "sitemap.xml", "v0", "v1", "users", "job", "jobs", "search"}
 BOARD_LINK = re.compile(r"""(?:(?:job-)?boards\.greenhouse\.io/embed/job_(?:board|app)(?:/js)?\?(?:[^"'\s]*?&(?:amp;)?)?for=(?P<g1>[\w.-]+)
     |(?:job-)?boards\.greenhouse\.io/(?P<g2>[\w.-]+)|boards-api\.greenhouse\.io/v1/boards/(?P<g3>[\w.-]+)
     |jobs\.lever\.co/(?P<l1>[\w.-]+)|api\.lever\.co/v0/postings/(?P<l2>[\w.-]+)
-    |jobs\.ashbyhq\.com/(?P<a1>[\w.%-]+)|api\.ashbyhq\.com/posting-api/job-board/(?P<a2>[\w.%-]+))""", re.X)
+    |(?P<z1>[\w-]+\.zohorecruit\.(?:in|com|eu))/(?:jobs/careers|careers|recruit)
+    |jobs\.ashbyhq\.com/(?P<a1>[\w.%-]+)|api\.ashbyhq\.com/posting-api/job-board/(?P<a2>[\w.%-]+))""", re.X | re.I)
 
 
 def boards_in(text):
@@ -283,8 +359,8 @@ def boards_in(text):
         key = m.lastgroup
         name = urllib.parse.unquote(m[key]).strip(".")
         if name and name.lower() not in NOT_COMPANIES:
-            kind = {"g": "greenhouse", "l": "lever", "a": "ashby"}[key[0]]
-            found.add(f"{kind}/{name.lower() if kind == 'greenhouse' else name}")
+            kind = {"g": "greenhouse", "l": "lever", "a": "ashby", "z": "zoho"}[key[0]]
+            found.add(f"{kind}/{name.lower() if kind in ('greenhouse', 'zoho') else name}")
     return found
 
 
@@ -303,8 +379,8 @@ def find_boards(stop_at):
     """Ask Common Crawl which company boards it has seen. Returns (names, finished)."""
     index = json.loads(patient_get("https://index.commoncrawl.org/collinfo.json", stop_at))[0]["cdx-api"]
     found, finished = set(), True
-    for host in ("job-boards.greenhouse.io", "boards.greenhouse.io", "jobs.lever.co", "jobs.ashbyhq.com"):
-        q = index + "?" + urllib.parse.urlencode({"url": host + "/*", "output": "json", "fl": "url"})
+    for host in ("*.zohorecruit.in", "*.zohorecruit.com", "job-boards.greenhouse.io", "boards.greenhouse.io", "jobs.lever.co", "jobs.ashbyhq.com"):
+        q = index + "?" + urllib.parse.urlencode({"url": host if host[0] == "*" else host + "/*", "output": "json", "fl": "url"})
         try:
             pages = json.loads(patient_get(q + "&showNumPages=true", stop_at))["pages"]
             for p in range(pages):
@@ -555,7 +631,7 @@ def listed_notices(items, districts):
             continue
         skip = n.get("not_in", [])
         places = [[n["state"], d] for d, _ in districts.get(n["state"], []) if d not in skip] or [[n["state"], ""]]
-        yield notice("notices/listed", n["title"], n["org"], n["location"], places, n["url"], n.get("date", ""), n["last"], pay=n.get("pay", ""), need=n.get("need", ""), note=n.get("note", ""))
+        yield notice("notices/listed", n["title"], n["org"], n["location"], places, n["url"], n.get("date", ""), n["last"], pay=n.get("pay", ""), need=n.get("need", ""), tags=n.get("tags", ""), note=n.get("note", ""))
 
 
 def safe_url(u):
@@ -601,11 +677,21 @@ def main():
     for j in old["jobs"]:
         old_jobs.setdefault(j["source"], []).append(j)
     india_only = cfg.get("india_only", True)
+    NAMES.update(cfg.get("zoho", {}))
 
     def read(name, fn, arg):
         """Returns (source record, jobs). One broken source never stops the others."""
         try:
-            got = [j for j in fn(arg) if safe_url(j["url"]) and (j["india"] or not india_only)]
+            got = []
+            for j in fn(arg):
+                if not safe_url(j["url"]):
+                    continue
+                if not j["india"] and j["kind"] == "Company":
+                    near = [c for c, words in ABROAD.items() if word(words, j["location"])]
+                    if near:
+                        j.update(kind="Foreign", places=[[c, ""] for c in near], india=True)
+                if j["india"] or not india_only:
+                    got.append(j)
             time.sleep(0.5)
             return {"name": name, "ok": True, "count": len(got), "last_ok": NOW.isoformat()}, got
         except Exception as e:
@@ -696,14 +782,14 @@ def main():
         sys.exit("Every source failed, so jobs.json was left unchanged.")
     seen, unique = set(), []
     for j in sorted(jobs, key=lambda j: j["date"], reverse=True):  # newest copy wins
-        key = (j["company"].lower(), j["title"].lower(), j["location"].lower()) if j["kind"] == "Company" else j["id"]
+        key = (j["company"].lower(), j["title"].lower(), j["location"].lower()) if j["kind"] != "Government" else j["id"]
         if key not in seen:
             seen.add(key)
             unique.append({k: v for k, v in j.items() if k != "india"})
     known = [v for v in boards.values() if v[1] >= 0]
     save("jobs.json", json.dumps({
         "updated": NOW.isoformat(), "boards_known": len(known), "boards_checked": sum(bool(v[0]) for v in known),
-        "districts_known": sum(bool(v[0]) for v in sites.values()), "districts": DISTRICTS, "cities": CITIES, "states": STATES, "needs_india": sorted(NEEDS_INDIA), "categories": CATEGORIES,  # used by the Refresh button
+        "districts_known": sum(bool(v[0]) for v in sites.values()), "districts": DISTRICTS, "cities": CITIES, "abroad": sorted({p[0] for j in unique if j["kind"] == "Foreign" for p in j["places"]}), "states": STATES, "needs_india": sorted(NEEDS_INDIA), "categories": CATEGORIES,  # used by the Refresh button
         "sources": sorted(sources, key=lambda s: -s["count"]), "jobs": unique}, ensure_ascii=False).replace('}, {"id"', '},\n{"id"'))
     print(f"Saved {len(unique)} jobs. {len(known)} company boards known, {sum(bool(v[0]) for v in known)} checked so far.")
 
