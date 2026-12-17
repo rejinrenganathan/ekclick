@@ -1,11 +1,81 @@
 {
-  "india_only": true,
-  "find_companies": true,
-  "career_pages": [],
-  "greenhouse": ["stripe", "groww", "databricks", "okta", "mongodb", "figma", "elastic", "samsara", "gitlab", "datadog", "airbnb", "celonis", "coinbase", "toast", "druva", "rubrik"],
-  "lever": ["cred", "meesho", "paytm", "mindtickle"],
-  "ashby": ["sarvam", "harvey", "cartesia"],
-  "rss": [
-    {"name": "UPSC", "url": "https://www.upsc.gov.in/rss-feed/", "must_include": ["advertisement no", "advt"], "skip": ["result", "marks", "corrigendum", "notice regarding"], "apply": "https://upsconline.nic.in/", "keep_days": 30}
-  ]
+ "india_only": true,
+ "find_companies": true,
+ "career_pages": [],
+ "greenhouse": [
+  "stripe",
+  "groww",
+  "databricks",
+  "okta",
+  "mongodb",
+  "figma",
+  "elastic",
+  "samsara",
+  "gitlab",
+  "datadog",
+  "airbnb",
+  "celonis",
+  "coinbase",
+  "toast",
+  "druva",
+  "rubrik"
+ ],
+ "lever": [
+  "cred",
+  "meesho",
+  "paytm",
+  "mindtickle"
+ ],
+ "ashby": [
+  "sarvam",
+  "harvey",
+  "cartesia"
+ ],
+ "rss": [
+  {
+   "name": "UPSC",
+   "url": "https://www.upsc.gov.in/rss-feed/",
+   "must_include": [
+    "advertisement no",
+    "advt"
+   ],
+   "skip": [
+    "result",
+    "marks",
+    "corrigendum",
+    "notice regarding"
+   ],
+   "apply": "https://upsconline.nic.in/",
+   "keep_days": 30
+  }
+ ],
+ "notices": [
+  {
+   "title": "Village Panchayat Secretary (2,060 posts)",
+   "org": "Tamil Nadu Rural Development and Panchayat Raj Department",
+   "state": "Tamil Nadu",
+   "location": "37 districts of Tamil Nadu",
+   "not_in": [
+    "Chennai"
+   ],
+   "url": "https://www.tnrd.tn.gov.in/",
+   "date": "2026-12-04",
+   "last": "2026-12-18",
+   "pay": "₹15,900 to ₹58,500 a month",
+   "need": "10th pass, Tamil studied up to class 8",
+   "note": "Details from news reports. Confirm on the official site. The Chengalpattu and Kancheepuram notices show 26 Dec 2026 as their last date."
+  },
+  {
+   "title": "Combined Technical Services Examination, non-interview posts (1,166 posts)",
+   "org": "Tamil Nadu Public Service Commission",
+   "state": "Tamil Nadu",
+   "location": "Tamil Nadu",
+   "url": "https://tnpsc.gov.in/",
+   "date": "2026-12-08",
+   "last": "2027-01-06",
+   "need": "See the notice for each post",
+   "note": "Details from news reports. Confirm on the official site."
+  }
+ ],
+ "notice_pages": []
 }

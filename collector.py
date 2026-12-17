@@ -2,7 +2,8 @@
 
 1. Finds company job boards by itself, using the free Common Crawl web index.
 2. Reads their public feeds (Greenhouse, Lever, Ashby), any career page you add
-   to companies.json, and government RSS feeds.
+   to companies.json, government feeds, and the recruitment notices on the
+   official websites of India's districts (districts.json).
 3. Writes the jobs in India to jobs.json and remembers the boards in boards.json.
 
 Boards with jobs in India are read on every run. The rest are checked in turns,
@@ -19,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 NOW = datetime.now(timezone.utc)
 KEEP_IF_SOURCE_FAILS_DAYS = 3
 MINUTES = float(os.environ.get("EK_MINUTES", 25))  # time limit for checking boards
+DISTRICT_MINUTES = 12
 FIND_EVERY_DAYS = 7      # how often to look for new companies
 AGENT = "EkClickJobCollector/1.0"
 
@@ -91,6 +93,10 @@ STATES = sorted({s for _, s in CITIES.values()} | {"Himachal Pradesh", "Manipur"
 NEEDS_INDIA = {"salem", "hyderabad", "delhi"}  # also names of places in other countries
 
 CATEGORIES = [  # first match wins
+    ("Healthcare", r"nurse|nursing|doctor|medical officer|pharmacist|lab(?:oratory)? technician|physician|anm|radiographer|audiologist|physiotherapist|veterinary|paramedic|dental|health (?:visitor|worker|inspector)|siddha|ayush|hospital worker|health society|health mission|medical|hospital|nhm"),
+    ("Teaching", r"teachers?|teaching|lecturer|professor|tutor|faculty|special educator|coach|school"),
+    ("Drivers, trades and helpers", r"drivers?|helpers?|cook|watchman|watchmen|security guard|cleaner|sweeper|sanitary|electrician|plumber|fitter|welder|mechanic|carpenter|machine operator|attenders?|attendants?|kotwals?|peon|multi ?-?purpose (?:helper|worker|staff)|mts|delivery (?:partner|executive|associate)"),
+    ("Village, welfare and office posts", r"panchayat|village|anganwadi|block co-?ordinator|office assistant|data entry|typist|clerk|steno(?:grapher)?|counsell?ors?|case worker|social worker|protection (?:officer|unit)|support persons?|law officers?|child helpline|one stop cent(?:er|re)|livelihoods?"),
     ("Internships", r"intern|internship|trainee|apprentice"),
     ("Data and AI", r"data|machine learning|ml|ai|analytics|analyst|scientist|bi"),
     ("IT and software", r"software|developer|engineer|engineering|sre|devops|frontend|backend|full ?stack|android|ios|qa|sdet|security|architect|technical|technology|it|cloud"),
@@ -230,7 +236,7 @@ def rss(feed):
         if when and when < NOW - timedelta(days=feed.get("keep_days", 30)):
             continue
         job = make("rss/" + feed["name"], link or title, title, feed["name"], "All India", link or feed["apply"], when.date().isoformat() if when else "", known_india=True, kind="Government")
-        job.update(category="Government", apply=feed.get("apply", ""))
+        job.update(category="Other government posts", apply=feed.get("apply", ""))
         yield job
 
 
@@ -369,6 +375,137 @@ def career_page(url):
     yield from jobs
 
 
+DATE = re.compile(r"(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})")
+NOT_A_VACANCY = r"results?|selected|selection list|shortlist(?:ed)?|hall ticket|admit card|answer key|marks?|merit list|provisional list|cancell?ed|cancellation|postponed|tender|quotation|auction|rejected|eligible (?:list|candidates)|lists?|ineligible|claims?|objections?|seniority|engagement order|appointment order|minutes of|land acquisition|gazette|awards?|nominations?|suspension|stay on|revised schedule|guidance programme|admissions?|document verification|post adjustment|office orders?|order under|regarding joining|joining the post|nivida|pariksha|corrigendum|exam(?:ination)? date|skill test|interview (?:date|schedule)"
+NOT_A_VACANCY_HINDI = re.compile("सूची|परिणाम|दावा|आपत्ति|निविदा|निरस्त|स्थगित|चयनित|यादी|निकाल")
+
+
+def table_rows(text):
+    for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", text, re.S | re.I):
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S | re.I)
+        if cells:
+            links = [html.unescape(h).strip() for h in re.findall(r"""href=["']([^"']+)""", tr, re.I)]
+            yield [plain(c) for c in cells], links
+
+
+def iso(text, month_first=False):
+    m = DATE.search(text)
+    if not m:
+        return ""
+    d, mo, y = (int(x) for x in m.groups())
+    if month_first:
+        d, mo = mo, d
+    try:
+        return datetime(y, mo, d).date().isoformat()
+    except ValueError:
+        return ""
+
+
+GOVERNMENT_CATEGORIES = {"Healthcare", "Teaching", "Drivers, trades and helpers", "Village, welfare and office posts", "Finance and legal"}
+
+
+def notice(source, title, org, location, places, url, date, last, **extra):
+    """One government vacancy notice. 'last' is the last date to apply."""
+    kind = category(title + " " + org if source == "notices/listed" else title)
+    return {"id": f"{source}:{url}#{title[:60]}", "source": source, "kind": "Government", "title": title, "company": org, "location": location, "india": True,
+            "places": places, "category": kind if kind in GOVERNMENT_CATEGORIES else "Other government posts", "mode": "", "years": None, "pay": "",
+            "date": date, "last": last, "url": url, **extra}
+
+
+def is_open(date, last):
+    today = NOW.date()
+    return last >= today.isoformat() if last else bool(date) and date >= (today - timedelta(days=30)).isoformat()
+
+
+def allowed(url):
+    """Does the site's robots.txt let tools read this page?"""
+    site, robots = urllib.parse.urlsplit(url), urllib.robotparser.RobotFileParser()
+    try:
+        robots.parse(quick_get(f"{site.scheme}://{site.netloc}/robots.txt").decode("utf-8", "replace").splitlines())
+    except urllib.error.HTTPError as e:
+        return e.code not in (401, 403) and e.code < 500
+    return robots.can_fetch(AGENT, url)
+
+
+def quick_get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "*/*"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.read()
+
+
+def district_notices(source, state, district, page, text):
+    for cells, links in table_rows(text):
+        dated = [i for i, c in enumerate(cells) if DATE.fullmatch(c)]
+        if len(cells) < 3 or not dated or dated[0] == 0:
+            continue
+        title, more = cells[0], cells[1] if dated[0] > 1 else ""
+        if more and more.lower() != title.lower() and len(title) < 60 and len(more) < 160 and title.lower() not in more.lower():
+            title = f"{title}: {more}"
+        date, last = iso(cells[dated[0]]), iso(cells[dated[1]]) if len(dated) > 1 else ""
+        if date and last and (datetime.fromisoformat(last) - datetime.fromisoformat(date)).days > 75:
+            last = ""  # this is when the notice leaves the website, not the last date to apply
+        if word(NOT_A_VACANCY, title) or NOT_A_VACANCY_HINDI.search(title) or not is_open(date, last):
+            continue
+        files = [u for u in (urllib.parse.urljoin(page, l) for l in links) if u.startswith("https://")]
+        yield notice(source, title[:220], f"{district} district administration", f"{district}, {state}", [[state, district]], files[0] if files else page, date, last)
+
+
+def district_site(job):
+    """Read the recruitment page of one district. Returns (known page, jobs)."""
+    state, district, slug, known = job
+    other_states = [s for s in STATES if s != state]
+    if known:
+        hosts = [known]
+    else:
+        hosts = [f"https://{slug}.{d}/{path}" for d in ("nic.in", "gov.in") for path in ("notice_category/recruitment/", "en/notice_category/recruitment/")]
+    error = None
+    for page in hosts:
+        try:
+            if not known and not allowed(page):
+                raise ValueError("the site does not allow tools on this page")
+            text = quick_get(page).decode("utf-8", "replace")
+        except Exception as e:
+            error = error or e
+            continue
+        head = plain(re.sub(r"<(script|style).*?</\1>", " ", text, flags=re.S | re.I))
+        if not word(re.escape(state), head) and any(word(re.escape(s), head) for s in other_states):
+            error = ValueError("this site belongs to another state")
+            continue
+        return page, list(district_notices("district/" + slug, state, district, page, text))
+    raise error
+
+
+def notice_page(p):
+    """A government page with a table of vacancies, described in companies.json."""
+    if not allowed(p["url"]):
+        raise ValueError("the site does not allow tools on this page")
+    need = max(p["title_col"], p["last_col"], p.get("org_col", 0), p.get("date_col", 0))
+    for cells, links in table_rows(get(p["url"]).decode("utf-8", "replace")):
+        if len(cells) <= need:
+            continue
+        title, org = cells[p["title_col"]], cells[p["org_col"]] if "org_col" in p else p["name"]
+        last = iso(cells[p["last_col"]])
+        date = iso(cells[p["date_col"]], p.get("month_first", False)) if "date_col" in p else ""
+        if not title or not last or word(NOT_A_VACANCY, title) or not is_open(date, last):
+            continue
+        files = [u for u in (urllib.parse.urljoin(p["url"], l) for l in links) if u.startswith("https://")]
+        location = p.get("state") or "All India"
+        places = [[p["state"], ""]] if p.get("state") else places_in(org + " " + title, True)[1]
+        if places and not p.get("state"):
+            location = ", ".join(x for x in reversed(places[0]) if x)
+        yield notice("notices/" + p["name"], title[:220], org, location, places, (files or [p["url"]])[0], date, last)
+
+
+def listed_notices(items, districts):
+    """Big drives written by hand in companies.json. They disappear after the last date."""
+    for n in items:
+        if not is_open(n.get("date", ""), n["last"]):
+            continue
+        skip = n.get("not_in", [])
+        places = [[n["state"], d] for d, _ in districts.get(n["state"], []) if d not in skip] or [[n["state"], ""]]
+        yield notice("notices/listed", n["title"], n["org"], n["location"], places, n["url"], n.get("date", ""), n["last"], pay=n.get("pay", ""), need=n.get("need", ""), note=n.get("note", ""))
+
+
 def safe_url(u):
     return isinstance(u, str) and u.startswith("https://")
 
@@ -433,10 +570,46 @@ def main():
     always = sorted(mine | {n for n, v in boards.items() if v[1] > 0})
     retry = (NOW - timedelta(days=60)).date().isoformat()
     turns = sorted((n for n, v in boards.items() if n not in mine and (v[1] == 0 and v[0] < today or v[1] < 0 and v[0] < retry)), key=lambda n: (boards[n][0], hash(n)))
-    results = []
+    districts = {}
+    for st, names in load("districts.json", {}).items():
+        for n in names.split(","):
+            name, _, slug = n.strip().partition("=")
+            districts.setdefault(st, []).append((name, slug or re.sub(r"[^a-z0-9]", "", name.lower())))
+    sites = state.setdefault("districts", {})  # slug -> [page that worked or "", day last tried]
+    wait_until = (NOW - timedelta(days=3)).date().isoformat()
+    visits = [(st, d, slug, sites.get(slug, ["", ""])[0]) for st, l in districts.items() for d, slug in l if sites.get(slug, ["", ""])[0] or sites.get(slug, ["", ""])[1] < wait_until]
+    visits.sort(key=lambda v: not v[3])
+
+    def visit(job):
+        page, slug = [""], job[2]
+
+        def fetch(j):
+            page[0], found = district_site(j)
+            return found
+        s, got = read("district/" + slug, fetch, job)
+        sites[slug] = [page[0] or job[3], today]
+        return s, got
+
+    results, district_start = [], time.time()
+    with ThreadPoolExecutor(12) as pool:
+        for i in range(0, len(visits), 36):
+            if time.time() > district_start + DISTRICT_MINUTES * 60:
+                print("Stopped early on district sites; the rest are read next time.")
+                break
+            results += pool.map(visit, visits[i:i + 36])
+    tried = [s for s, _ in results]
+    print(f"District sites: {sum(s['ok'] for s in tried)} of {len(tried)} read, {sum(s['count'] for s in tried)} open notices")
+    reasons = {}
+    for s in tried:
+        if not s["ok"]:
+            reasons.setdefault(re.sub(r"'[^']*'", "", s["error"])[:80], []).append(s["name"].split("/")[1])
+    for why, names in sorted(reasons.items(), key=lambda x: -len(x[1]))[:8]:
+        print(f"  {len(names)} failed: {why} (such as {', '.join(names[:6])})")
     with ThreadPoolExecutor(6) as pool:
         results += pool.map(board, always)
         results += pool.map(lambda f: read("rss/" + f["name"], rss, f), cfg.get("rss", []))
+        results += pool.map(lambda p: read("notices/" + p["name"], notice_page, p), cfg.get("notice_pages", []))
+        results.append(read("notices/listed", lambda items: listed_notices(items, districts), cfg.get("notices", [])))
         results += pool.map(lambda u: read("page/" + u, career_page, u), cfg.get("career_pages", []))
         for i in range(0, len(turns), 60):
             if time.time() > began + MINUTES * 60:
@@ -454,7 +627,7 @@ def main():
                 boards[name] = [today, -1]
             else:
                 boards[name] = [today, boards.get(name, ["", 0])[1]]
-        if s["count"] or board_of_mine or name.startswith(("rss/", "page/")):
+        if s["count"] or board_of_mine or name.startswith(("rss/", "page/", "notices/")):
             sources.append(s)
             print(f"{'ok  ' if s['ok'] else 'FAIL'} {name}: {s['count']} jobs {s.get('error', '')}")
         jobs += got
@@ -471,7 +644,7 @@ def main():
     known = [v for v in boards.values() if v[1] >= 0]
     save("jobs.json", json.dumps({
         "updated": NOW.isoformat(), "boards_known": len(known), "boards_checked": sum(bool(v[0]) for v in known),
-        "cities": CITIES, "states": STATES, "needs_india": sorted(NEEDS_INDIA), "categories": CATEGORIES,  # used by the Refresh button
+        "districts_known": sum(bool(v[0]) for v in sites.values()), "cities": CITIES, "states": STATES, "needs_india": sorted(NEEDS_INDIA), "categories": CATEGORIES,  # used by the Refresh button
         "sources": sorted(sources, key=lambda s: -s["count"]), "jobs": unique}, ensure_ascii=False).replace('}, {"id"', '},\n{"id"'))
     print(f"Saved {len(unique)} jobs. {len(known)} company boards known, {sum(bool(v[0]) for v in known)} checked so far.")
 
