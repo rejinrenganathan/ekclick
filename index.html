@@ -17,7 +17,7 @@ summary{cursor:pointer;min-height:48px;display:flex;align-items:center;justify-c
 #more2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #care{border:2px solid light-dark(#b3261e,#ff9a8f);border-radius:8px;padding:12px 14px;margin-top:14px}#chips{margin:14px 0 0}#chips button{border-radius:99px;min-height:40px;padding:6px 14px;background:var(--zone)}
 #live{background:var(--zone);border-radius:12px;padding:14px;margin:14px 0}#live .row{margin-top:8px}#live a{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px;text-decoration:none;font-weight:500}
-.job{border-bottom:1px solid var(--line);padding:16px 0;display:grid;gap:8px}.at{font-weight:600}.last{font-size:15px;font-weight:600}.soon{color:light-dark(#b3261e,#ff9a8f)}.new{background:#1240e0;color:#fff;border-radius:4px;padding:1px 7px;font-size:13px;vertical-align:2px}.wide{background:var(--zone);border-radius:8px;padding:10px 14px;margin:18px 0 0;font-size:16px}
+#local{margin-top:28px}.emp{border-bottom:1px solid var(--line);padding:14px 0;display:grid;gap:6px}.tagged{font-weight:600;color:var(--link)}.job{border-bottom:1px solid var(--line);padding:16px 0;display:grid;gap:8px}.at{font-weight:600}.last{font-size:15px;font-weight:600}.soon{color:light-dark(#b3261e,#ff9a8f)}.new{background:#1240e0;color:#fff;border-radius:4px;padding:1px 7px;font-size:13px;vertical-align:2px}.wide{background:var(--zone);border-radius:8px;padding:10px 14px;margin:18px 0 0;font-size:16px}
 dl{background:var(--zone);border-radius:8px;padding:10px 12px;margin:10px 0 6px;display:grid;gap:5px;font-size:15px}dl div{display:grid;grid-template-columns:105px minmax(0,1fr);gap:8px}dt{color:var(--mute)}dd{margin:0;font-weight:500;overflow-wrap:anywhere}li{margin-bottom:8px;overflow-wrap:anywhere}
 @media(min-width:760px){#search{grid-template-columns:1fr 1fr auto;align-items:end}#search .sugg{grid-column:1/-1}.job{grid-template-columns:minmax(0,1fr) auto;align-items:center}#more2{grid-template-columns:repeat(4,1fr)}}
 </style></head><body>
@@ -38,6 +38,7 @@ dl{background:var(--zone);border-radius:8px;padding:10px 12px;margin:10px 0 6px;
 <div class="row sp" style="margin-top:14px"><strong id="count" aria-live="polite"></strong><label class="row" for="sort" style="gap:8px">Sort<select id="sort" style="width:auto;margin:0"><option value="new">Newest first</option><option value="last">Closing soon</option></select></label></div>
 <section id="live" hidden><h2 id="lhead"></h2><p class="mute">See live results for your search on other job sites.</p><div class="row" id="llinks"></div><p class="mute" id="lnote" style="margin-top:8px"></p></section>
 <div id="list"></div><button id="more" style="width:100%;margin-top:16px" hidden>Show more jobs</button>
+<section id="local" hidden><h2 id="ohead"></h2><p class="mute" id="onote"></p><div id="olist"></div><button type="button" id="omore" style="width:100%;margin-top:12px">Show more employers</button><p class="mute" style="margin-top:8px">Business locations © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p></section>
 <div style="margin-top:24px"><details><summary>Official job sites</summary><ul>
 <li><a target="_blank" rel="noopener" href="https://www.tnprivatejobs.tn.gov.in/Home/jobs">Tamil Nadu Private Job Portal</a>: private local jobs, run by the state government</li>
 <li><a target="_blank" rel="noopener" href="https://ncs.gov.in/job-listing">National Career Service</a>: government and private jobs, by the Labour Ministry</li>
@@ -106,7 +107,16 @@ let alike=[];if(F.w.length&&f.length<6){const have=new Set(f),key=F.w.filter(w=>
 alike=[...far.sort((a,b)=>(b.places.some(p=>p[0]==s)||0)-(a.places.some(p=>p[0]==s)||0)).slice(0,8),...pool.map(j=>[score(j),j]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]).map(x=>x[1])];alike=[...new Set(alike)].slice(0,12)}
 const at=f.length;
 $('#list').innerHTML=(at?'':'<p style="padding:16px 0">We have no exact match right now. Check the live job sites in the box'+(alike.length?', or see the closest jobs below.':', or remove a filter.')+'</p>')+[...f.slice(0,n),...(f.length<=n?alike:[])].map((j,i)=>(d&&i==near&&i<at?`<h3 class="wide">Open to all of ${esc(s)} or India</h3>`:'')+(i==at?`<h3 class="wide">Closest jobs${s?', including other places':''}</h3>`:'')+`<article class="job"><div><h3>${esc(j.title)}${j.fresh?' <span class="new">New</span>':''}</h3>${esc(j.company)}<br><span class="at">${esc(spot(j))}</span><p class="mute">${[j.mode,j.need,j.kind=='Government'?'':j.years==null?'Experience not given':j.years?j.years+'+ years':'Fresher',j.pay,j.date&&(j.date>TODAY?'Starts ':'Posted ')+dm(j.date)].filter(Boolean).map(esc).join(' · ')}</p>${j.last?`<p class="last${daysTo(j.last)<4?' soon':''}">Last date ${dm(j.last)}${daysTo(j.last)==0?', today':daysTo(j.last)==1?', tomorrow':daysTo(j.last)<15?', '+daysTo(j.last)+' days left':''}</p>`:''}${j.details?facts(j.details):''}${j.note?`<p class="mute">${esc(j.note)}</p>`:''}</div><div class="row"><a class="btn" target="_blank" rel="noopener" href="${/^https:\/\//.test(j.url)?esc(j.url):'#'}">${j.kind=='Government'?'Read notice':'Open and apply'}</a>${['saved','applied'].map(k=>`<button type="button" data-id="${esc(j.id)}" data-k="${k}" aria-pressed="${M[j.id]==k}">${k=='saved'?'Save':'Applied'}</button>`).join('')}</div></article>`).join('');
-$('#more').hidden=f.length<=n;live()}
+$('#more').hidden=f.length<=n;live();local()}
+
+/* employers in the district that have a careers page */
+const EMP={};let on=6;
+async function employers(s){if(!(s in EMP)){EMP[s]=null;try{const r=await fetch('employers/'+slug(s)+'.json',{cache:'no-cache'});EMP[s]=r.ok?await r.json():[]}catch{delete EMP[s];return}if(F.s==s)draw()}}
+function local(){const s=F.s,box=$('#local');box.hidden=true;if(!s||isAway(s)||F.kind=='Government'||F.kind=='Foreign')return;if(!EMP[s]){employers(s);return}
+const here=EMP[s].filter(e=>!F.d||e.d.includes(F.d)),key=F.w.filter(w=>!COMMON.has(w)),text=e=>(' '+[e.n,e.k,...(e.r||[])].join(' ').toLowerCase().replace(/[^\p{L}\p{M}\p{N}+#.]+/gu,' ')+' '),m=key.length?here.filter(e=>key.some(w=>hit(text(e),w))):here,l=m.length?m:here;if(!here.length)return;
+box.hidden=false;$('#ohead').textContent=`${l.length} local ${l.length==1?'employer':'employers'} in ${F.d||s} with a careers page`;
+$('#onote').textContent=(key.length&&!m.length?`None of them mentions “${F.q}”, but you can still check or ask. `:'')+'Open the page to see current openings or send your resume. We read these pages automatically, so check the details there.';
+$('#olist').innerHTML=l.slice(0,on).map(e=>`<div class="emp"><div><h3>${esc(e.n)}</h3>${esc(e.k)}, ${esc(e.d.join(', '))}${e.o?'<br><span class="tagged">Page mentions openings</span>':''}${e.r?`<p class="mute">Jobs named on the page: ${esc(e.r.map(x=>x=='hr'||x=='cnc'?x.toUpperCase():x).join(', '))}</p>`:''}</div><div><a class="btn" target="_blank" rel="noopener" href="${/^https?:\/\//.test(e.u)?esc(e.u):'#'}">Careers page</a></div></div>`).join('');$('#omore').hidden=l.length<=on}
 
 /* the same search on the big job sites */
 function live(){const q=[F.q.replace(/\b(jobs?|vacanc(y|ies))\b/gi,'').trim(),F.cat&&!F.q?F.cat.split(/,| and /)[0]:''].filter(Boolean).join(' '),p=F.d||F.s;$('#live').hidden=!q&&!p;if($('#live').hidden)return;
@@ -120,7 +130,8 @@ $('#llinks').innerHTML=L.map(([a,b])=>`<a target="_blank" rel="noopener" href="$
 /* actions */
 function keep(){try{localStorage.setItem('ekplace',JSON.stringify([F.s,F.d]))}catch{}history.replaceState(null,'',F.s?'#'+slug(F.s)+(F.d?'--'+slug(F.d):''):location.pathname)}
 function setPlace(s,d){if(isAway(s))F.kind='Foreign';else if(s&&F.kind=='Foreign')F.kind='';F.s=s;F.d=d;$('#place').value=s?placeName(s,d):'';keep()}
-const redraw=()=>{n=25;draw()},toResults=()=>$('#chips').scrollIntoView({block:'start'});
+$('#omore').onclick=()=>{on+=10;local()};
+const redraw=()=>{n=25;on=6;draw()},toResults=()=>$('#chips').scrollIntoView({block:'start'});
 function startPlace(){let s='',d='';const[a,b]=location.hash.slice(1).split('--');if(a){s=[...states(),...away()].find(x=>slug(x)==a)||'';if(isAway(s))F.kind='Foreign';d=s&&b&&!isAway(s)?districts(s).find(x=>slug(x)==b)||'':''}else try{[s,d]=JSON.parse(localStorage.getItem('ekplace'))||['','']}catch{}if(s&&!states().includes(s)&&!isAway(s))s=d='';if(isAway(s))F.kind='Foreign';F.s=s;F.d=d;$('#place').value=s?placeName(s,d):''}
 $('#search').addEventListener('submit',e=>{e.preventDefault();if(!D)return;$('#sugg').hidden=true;let q=$('#q').value.trim(),t=$('#place').value.trim(),x=splitPlace(q);
 if(x&&(!t||t==placeName(F.s,F.d))){setPlace(x.p.s,x.p.d);q=x.q;$('#q').value=q}else if(!t)setPlace('','');else if(t!=placeName(F.s,F.d)){const p=findPlaces(t.split(',')[0])[0];if(p)setPlace(p.s,p.d);else{$('#sugg').hidden=false;$('#sugg').textContent='We could not find that place. Try the district name.';return}}
