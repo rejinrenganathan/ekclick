@@ -1,14 +1,14 @@
 """Finds local employers in every district and their careers pages.
 
 1. OpenStreetMap (free, open data) gives the hospitals, schools, shops, factories
-   and offices in a district that have a website. One state is read per run.
+   and offices in a district that have a website. The map of one part of India is downloaded in bulk per run.
 2. Each website is visited, if its rules allow it, to look for a careers page.
 3. The result goes to employers/<state>.json, which the website shows under each
    district. Career pages with standard job data are passed on to collector.py.
 
 Map data (c) OpenStreetMap contributors, Open Database Licence.
 """
-import difflib, html, json, os, re, time, urllib.parse, urllib.request
+import difflib, html, json, os, re, shutil, subprocess, tempfile, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
@@ -31,19 +31,54 @@ OPEN = re.compile(r"current (?:job )?(?:openings?|vacanc)|we(?:'|’| a)re (?:cu
 CLOSED = re.compile(r"no (?:current |open )?(?:vacanc|openings?|positions?|jobs?)|not (?:currently )?hiring|currently no", re.I)
 
 
-def overpass(query):
-    last = None
-    for host in ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"):
-        for wait in (20, 0):
-            try:
-                req = urllib.request.Request(host, data=urllib.parse.urlencode({"data": query}).encode(), headers={"User-Agent": c.AGENT + " (github.com/rejinrenganathan/ekclick)"})
-                with urllib.request.urlopen(req, timeout=150) as r:
-                    return json.loads(r.read())["elements"]
-            except Exception as e:
-                last = e
-                print(f"  {host.split('/')[2]}: {type(e).__name__} {e}"[:160])
-                time.sleep(wait)
-    raise last
+ZONES = ["southern", "western", "northern", "central", "eastern", "north-eastern"]  # bulk map files from Geofabrik
+
+
+def osm(*args):
+    subprocess.run(("osmium",) + args, check=True, capture_output=True, timeout=900)
+
+
+def shapes(path):
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip("\x1e\n ")
+            if line:
+                yield json.loads(line)
+
+
+def rings(geometry):
+    g = geometry["coordinates"]
+    return [p[0] for p in (g if geometry["type"] == "MultiPolygon" else [g])]
+
+
+def box(points):
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def inside(x, y, area):
+    for ring, (x1, y1, x2, y2) in area:
+        if not (x1 <= x <= x2 and y1 <= y <= y2):
+            continue
+        hit, j = False, len(ring) - 1
+        for i in range(len(ring)):
+            (xi, yi), (xj, yj) = ring[i][:2], ring[j][:2]
+            if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+                hit = not hit
+            j = i
+        if hit:
+            return True
+    return False
+
+
+def middle(geometry):
+    g = geometry["coordinates"]
+    while isinstance(g[0][0] if isinstance(g[0], list) else 0, list):
+        g = g[0]
+    if not isinstance(g[0], list):
+        return g[0], g[1]
+    x1, y1, x2, y2 = box(g)
+    return (x1 + x2) / 2, (y1 + y2) / 2
 
 
 ALIAS = {"sivagangai": "Sivaganga", "chennai": "Chennai", "tirupattur": "Tirupathur", "bangalore urban": "Bengaluru Urban", "bangalore rural": "Bengaluru Rural", "mysore": "Mysuru", "belgaum": "Belagavi", "gulbarga": "Kalaburagi", "aurangabad": "Chhatrapati Sambhajinagar",
@@ -59,27 +94,53 @@ def match_district(state, name):
     return low[got[0]] if got else ""
 
 
-def read_map(state):
-    """Places with a website, district by district."""
-    found, unknown, failed = {}, [], []
-    districts = overpass(f'[out:json][timeout:120];area["ISO3166-2"="IN-{CODES[state]}"]->.s;rel(area.s)["boundary"="administrative"]["admin_level"="5"];out tags;')
-    rows = []
-    for rel in districts:
-        name = rel["tags"].get("name:en") or rel["tags"].get("name") or ""
-        district = match_district(state, name)
-        if not district:
-            unknown.append(name)
-            continue
-        time.sleep(1.5)  # a free public service: one small request at a time
-        try:
-            rows += [(district, e.get("tags", {})) for e in overpass(f'[out:json][timeout:120];area({3600000000 + rel["id"]})->.a;(nwr(area.a)["website"]["name"];nwr(area.a)["contact:website"]["name"];);out tags;')]
-        except Exception as e:
-            failed.append(f"{district} ({type(e).__name__})")
-    if failed:
-        print(f"  Not read in {state}: {', '.join(failed)}")
-    if not rows:
-        raise ValueError(f"no places found in {len(districts)} districts")
-    for district, t in rows:
+def read_map(zone):
+    """Places with a website in one part of India: host -> name, kind, state and districts."""
+    found, unknown = {}, []
+    with tempfile.TemporaryDirectory() as tmp:
+        raw, some, pois, areas = (os.path.join(tmp, n) for n in ("raw.osm.pbf", "some.osm.pbf", "pois.geojsonseq", "areas.geojsonseq"))
+        req = urllib.request.Request(f"https://download.geofabrik.de/asia/india/{zone}-zone-latest.osm.pbf", headers={"User-Agent": c.AGENT})
+        with urllib.request.urlopen(req, timeout=120) as r, open(raw, "wb") as f:
+            shutil.copyfileobj(r, f, 1 << 20)
+        osm("tags-filter", raw, "nwr/website", "nwr/contact:website", "-o", some)
+        osm("export", some, "-f", "geojsonseq", "-o", pois)
+        osm("tags-filter", raw, "r/admin_level=4,5", "-o", some, "--overwrite")
+        osm("export", some, "-f", "geojsonseq", "--geometry-types=polygon", "-o", areas)
+        states, districts = [], []
+        for a in shapes(areas):
+            t = a["properties"]
+            if t.get("boundary") != "administrative" or t.get("admin_level") not in ("4", "5"):
+                continue
+            area = [(ring, box(ring)) for ring in rings(a["geometry"])]
+            name = t.get("name:en") or t.get("name") or ""
+            if t["admin_level"] == "5":
+                districts.append((name, area))
+            else:
+                state = next((s for s, k in CODES.items() if t.get("ISO3166-2") == "IN-" + k or s.lower() == name.lower()), "")
+                if state:
+                    states.append((state, area))
+        places = []
+        for name, area in districts:
+            ring, (x1, y1, x2, y2) = max(area, key=lambda a: len(a[0]))
+            tests = [((x1 + x2) / 2, (y1 + y2) / 2)] + [tuple(p[:2]) for p in ring[::max(1, len(ring) // 8)]]
+            votes = [s for x, y in tests for s, sa in states if inside(x, y, sa)]
+            state = max(set(votes), key=votes.count) if votes else ""
+            ours = match_district(state, name) if state else ""
+            if ours:
+                places.append((state, ours, area))
+            else:
+                unknown.append(f"{name} ({state or 'no state'})")
+        print(f"  {zone}: {len(states)} states, {len(places)} districts matched; not matched: {', '.join(unknown)[:900]}")
+        rows = []
+        for p in shapes(pois):
+            t = p["properties"]
+            if not t.get("name") or not (t.get("website") or t.get("contact:website")):
+                continue
+            x, y = middle(p["geometry"])
+            hit = next(((s, d) for s, d, area in places if inside(x, y, area)), None)
+            if hit:
+                rows.append((*hit, t))
+    for state, district, t in rows:
         kind = next((f"{k}={t[k]}" for k in ("amenity", "healthcare", "shop", "tourism", "office", "industrial", "man_made", "craft", "leisure", "building") if k in t), "")
         if kind in SKIP_KIND:
             continue
@@ -89,11 +150,9 @@ def read_map(state):
         if not re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", host) or SKIP_SITE.search(host):
             continue
         name = re.sub(r"\s*blood (?:bank|centre|center)$", "", t.get("name:en") or t["name"], flags=re.I)
-        site = found.setdefault(host, {"name": name[:90], "kind": next((k for k, rule in KINDS if re.search(rule, kind)), "Business"), "places": []})
+        site = found.setdefault(host, {"name": name[:90], "kind": next((k for k, rule in KINDS if re.search(rule, kind)), "Business"), "places": [], "s": state})
         if district not in site["places"]:
             site["places"].append(district)
-    if unknown:
-        print(f"  Districts not matched in {state}: {', '.join(unknown)}")
     return found
 
 
@@ -140,18 +199,17 @@ def main():
     days = lambda n: (today - timedelta(days=n)).isoformat()
     state = c.load("employers_state.json", {"maps": {}, "sites": {}})
     maps, sites = state["maps"], state["sites"]  # sites: host -> {s, name, kind, places, day, ...}
-    due = [s for s in CODES if maps.get(s, "") < days(30)]
-    for s in due[:1]:
+    due = [z for z in ZONES if maps.get(z, "") < days(40)]
+    if due and shutil.which("osmium"):
+        z = due[0]
         try:
-            found = read_map(s)
+            found = read_map(z)
             for host, v in found.items():
-                old = sites.get(host, {})
-                if old.get("s", s) == s:
-                    sites[host] = {**old, "s": s, **v}
-            maps[s] = today.isoformat()
-            print(f"Map: {len(found)} employers with a website in {s}")
+                sites[host] = {**sites.get(host, {}), **v}
+            maps[z] = today.isoformat()
+            print(f"Map: {len(found)} employers with a website in the {z} part of India")
         except Exception as e:
-            print(f"Map of {s} could not be read this time: {type(e).__name__} {e}"[:200])
+            print(f"The {z} map could not be read this time: {type(e).__name__} {e}"[:300])
     order = list(CODES)
     wait = lambda v: 7 if v.get("page") else 45
     todo = sorted((h for h, v in sites.items() if v.get("day", "") <= days(wait(v)) or not v.get("day")), key=lambda h: (bool(sites[h].get("day")), order.index(sites[h]["s"]), sites[h].get("day", "")))
