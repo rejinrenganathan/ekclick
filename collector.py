@@ -254,18 +254,29 @@ def boards_in(text):
     return found
 
 
+def patient_get(url, stop_at):
+    """The free index is often busy, so wait longer after each refusal."""
+    for wait in (15, 30, 60, 120, 0):
+        try:
+            return get(url)
+        except OSError as e:
+            if not wait or 400 <= getattr(e, "code", 503) < 500 and e.code != 429 or time.time() + wait > stop_at:
+                raise
+            time.sleep(wait)
+
+
 def find_boards(stop_at):
     """Ask Common Crawl which company boards it has seen. Returns (names, finished)."""
-    index = json.loads(get("https://index.commoncrawl.org/collinfo.json"))[0]["cdx-api"]
+    index = json.loads(patient_get("https://index.commoncrawl.org/collinfo.json", stop_at))[0]["cdx-api"]
     found, finished = set(), True
     for host in ("job-boards.greenhouse.io", "boards.greenhouse.io", "jobs.lever.co", "jobs.ashbyhq.com"):
         q = index + "?" + urllib.parse.urlencode({"url": host + "/*", "output": "json", "fl": "url"})
         try:
-            pages = json.loads(get(q + "&showNumPages=true"))["pages"]
+            pages = json.loads(patient_get(q + "&showNumPages=true", stop_at))["pages"]
             for p in range(pages):
                 if time.time() > stop_at:
                     return found, False
-                found |= boards_in(get(f"{q}&page={p}").decode("utf-8", "replace"))
+                found |= boards_in(patient_get(f"{q}&page={p}", stop_at).decode("utf-8", "replace"))
                 time.sleep(2)  # one slow request at a time: it is a free public service
         except Exception as e:
             print(f"Could not finish looking through {host}: {e}"[:200])
