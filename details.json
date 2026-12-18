@@ -36,15 +36,6 @@
 "subjects": "nursing yoga naturopathy diploma"
 }
 },
-"https://cdn.s3waas.gov.in/s3d9fc5b73a8d78fad3d6dffe419384e70/uploads/2026/12/17975062567344.pdf": {
-"v": 2,
-"d": {
-"study": [
-"Degree"
-],
-"subjects": "law"
-}
-},
 "https://cdn.s3waas.gov.in/s3f73b76ce8949fe29bf2a537cfa420e8f/uploads/2026/12/17974012761552.pdf": {
 "v": 2,
 "d": {
@@ -319,18 +310,6 @@
 ],
 "term": "Contract or temporary",
 "subjects": "lab technician microbiology diploma"
-}
-},
-"https://cdn.s3waas.gov.in/s3c86a7ee3d8ef0b551ed58e354a836f2b/uploads/2026/12/17968120302321.pdf": {
-"v": 2,
-"d": {
-"pay": "₹18,000 a month",
-"study": [
-"Diploma",
-"Degree"
-],
-"term": "Contract or temporary",
-"subjects": "nursing diploma"
 }
 },
 "https://cdn.s3waas.gov.in/s3bca82e41ee7b0833588399b1fcd177c7/uploads/2026/12/17967330302934.pdf": {
@@ -617,6 +596,67 @@
 ],
 "term": "Contract or temporary",
 "subjects": "counselling nursing siddha yoga naturopathy diploma"
+}
+},
+"https://cdn.s3waas.gov.in/s3d9fc5b73a8d78fad3d6dffe419384e70/uploads/2026/12/17975855155041.pdf": {
+"v": 2,
+"d": {
+"pay": "₹10,000 to ₹18,800 a month",
+"study": [
+"8th pass",
+"10th pass",
+"Degree",
+"Master's degree"
+],
+"subjects": "social work sociology psychology"
+}
+},
+"https://cdn.s3waas.gov.in/s3d9fc5b73a8d78fad3d6dffe419384e70/uploads/2026/12/17975879406690.pdf": {
+"v": 2,
+"d": {
+"pay": "₹10,000 a month",
+"study": [
+"Degree",
+"Master's degree"
+],
+"how": [
+"by post"
+]
+}
+},
+"https://cdn.s3waas.gov.in/s3c203d8a151612acf12457e4d67635a95/uploads/2026/12/17975808118900.pdf": {
+"v": 2,
+"d": {
+"pay": "₹35,000 a month",
+"age": "Up to 40",
+"study": [
+"Degree",
+"Master's degree"
+],
+"term": "Contract or temporary",
+"subjects": "social work"
+}
+},
+"https://cdn.s3waas.gov.in/s3c203d8a151612acf12457e4d67635a95/uploads/2026/12/17975906974114.pdf": {
+"v": 2,
+"d": {
+"pay": "₹12,000 a month",
+"age": "Up to 40",
+"study": [
+"10th pass"
+],
+"term": "Contract or temporary"
+}
+},
+"https://cdn.s3waas.gov.in/s3c86a7ee3d8ef0b551ed58e354a836f2b/uploads/2026/12/17975840065453.pdf": {
+"v": 2,
+"d": {
+"study": [
+"Diploma",
+"Degree"
+],
+"term": "Contract or temporary",
+"subjects": "nursing diploma"
 }
 }
 }
