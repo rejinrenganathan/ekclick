@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Post a job free – EkClick</title>
+<meta name="description" content="Local shops, schools, hospitals and companies: post a job for your district, free.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0c1230,#eef1ff);--mute:light-dark(#4f5878,#a5aed0);--zone:light-dark(#eef2ff,#151b33);--line:light-dark(#cdd6f5,#2c365e);--link:light-dark(#1240e0,#9db4ff);--bad:light-dark(#b3261e,#ff9a8f)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding-bottom:40px}
+h1,h2,p{margin:0}h1{font-size:28px;line-height:1.15}h2{font-size:18px}.wrap{max-width:720px;margin:auto;padding-inline:16px}.mute{color:var(--mute);font-size:14px}a{color:var(--link)}
+header{background:#1240e0;color:#fff;padding:18px 0 20px}header a{color:#fff}header p{margin-top:8px}
+form{display:grid;gap:16px;margin-top:20px}fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}legend{font-weight:700;font-size:18px;margin-bottom:10px}
+label{font-size:15px;font-weight:600}label>input,label>select,label>textarea{display:block;width:100%;margin-top:4px;font-weight:400}label small{font-weight:400;color:var(--mute)}
+input,select,textarea,button,.btn{font:inherit;color:inherit;min-height:48px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:10px 12px}textarea{min-height:110px;resize:vertical}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.btn,.go{background:#1240e0;border-color:#1240e0;color:#fff;font-weight:600;text-decoration:none;display:block;text-align:center;cursor:pointer}.wa{background:#1a7f37;border-color:#1a7f37}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}.err{color:var(--bad);font-size:14px;font-weight:600}[aria-invalid=true]{border:2px solid var(--bad)}
+.card{background:var(--zone);border-radius:12px;padding:16px;display:grid;gap:10px;margin-top:20px}.card pre{white-space:pre-wrap;font:inherit;margin:0;overflow-wrap:anywhere}
+ol{padding-left:22px;margin:0}li{margin-bottom:6px}
+</style></head><body>
+<header><div class="wrap"><p><a href="./">← Back to job search</a></p><h1>Post a job free</h1><p>For shops, schools, hospitals, hotels, factories and offices. Your job is shown to people searching in your district.</p></div></header>
+<main class="wrap">
+<form id="f" novalidate>
+<fieldset><legend>The job</legend>
+<label>Job title *<input name="Job title" required maxlength="90" placeholder="Shop sales staff"></label>
+<label>Kind of work<select name="Kind of work" id="cat"><option value="">Choose</option></select></label>
+<div class="two"><label>Salary per month<input name="Salary per month" maxlength="40" placeholder="₹12,000 – ₹15,000"></label><label>Openings<input name="Openings" inputmode="numeric" maxlength="6" placeholder="2"></label></div>
+<div class="two"><label>Experience<select name="Experience"><option value="">Not needed</option><option>Fresher</option><option>1 year</option><option>2 years</option><option>3 years</option><option>5 years</option></select></label><label>Qualification<select name="Qualification"><option value="">Any</option><option>8th pass</option><option>10th pass</option><option>12th pass</option><option>ITI</option><option>Diploma</option><option>Degree</option></select></label></div>
+<label>Last date to apply <small>(if none, the post stays up 45 days)</small><input name="Last date" type="date"></label>
+<label>About the job <small>(timings, duties, food or stay)</small><textarea name="Details" maxlength="800"></textarea></label>
+</fieldset>
+<fieldset><legend>Your business</legend>
+<label>Business name *<input name="Business name" required maxlength="90"></label>
+<div class="two"><label>State *<select name="State" id="state" required><option value="">Choose</option></select></label><label>District *<select name="District" id="district" required disabled><option value="">Choose state first</option></select></label></div>
+<label>Area or town<input name="Area or town" maxlength="60" placeholder="Nagercoil"></label>
+</fieldset>
+<fieldset><legend>How people apply</legend>
+<p class="mute">These are shown publicly with your job. Give at least one.</p>
+<div class="two"><label>Phone<input name="Phone" type="tel" inputmode="tel" maxlength="14" placeholder="98XXXXXXXX"></label><label>WhatsApp<input name="WhatsApp" type="tel" inputmode="tel" maxlength="14"></label></div>
+<label>Email<input name="Email" type="email" maxlength="80"></label>
+<label>Or other way<input name="How to apply" maxlength="300" placeholder="Walk in with resume, 10am–5pm, Main Road"></label>
+<p class="err" id="err" role="alert" hidden></p>
+</fieldset>
+<label style="font-weight:400;display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="ok" style="width:22px;min-height:22px;margin:2px 0 0;flex:none"> <span>This is a real job, and I will not ask applicants for money.</span></label>
+<button class="go">Check and send</button>
+</form>
+<section id="done" hidden>
+<div class="card"><h2>Your job post</h2><pre id="sum"></pre><button type="button" id="edit">Change something</button></div>
+<div class="card"><h2>Send it for approval</h2>
+<a class="btn wa" id="viawa" target="_blank" rel="noopener" hidden>Send on WhatsApp</a>
+<a class="btn" id="viagh" target="_blank" rel="noopener">Send with a GitHub account</a>
+<ol class="mute" id="steps"></ol>
+<p class="mute">We check each post before it is shown. It then appears in your district for 45 days or until the last date.</p></div>
+</section>
+</main>
+<script>{
+/* the owner's WhatsApp number, with 91 in front. Empty means GitHub only. */
+const OWNER_WHATSAPP='';
+const REPO='rejinrenganathan/ekclick';
+const CATS=['Shops and retail','Sales and marketing','Hotel, kitchen and travel','Drivers and delivery','Helpers and cleaning','Office and data entry','Accounts and finance','Teaching and training','Doctors, nurses and health','Electrician, ITI and trades','Construction and civil','Factory and production','Warehouse and logistics','Customer support and calls','Police, defence and security','IT and software','Design and media','Farming, animals and environment','Banking and insurance','Managers and operations','HR and hiring','Internships and trainees'];
+const $=s=>document.querySelector(s),f=$('#f'),q=new URLSearchParams(location.search);let D={};
+$('#cat').innerHTML+=CATS.map(c=>`<option>${c}</option>`).join('');
+fetch('districts.json').then(r=>r.json()).then(d=>{for(const[s,v]of Object.entries(d))D[s]=v.split(',').map(x=>x.split('=')[0].trim()).filter(Boolean).sort();$('#state').innerHTML+=Object.keys(D).sort().map(s=>`<option>${s}</option>`).join('');if(D[q.get('s')]){$('#state').value=q.get('s');fill();if(D[q.get('s')].includes(q.get('d')))$('#district').value=q.get('d')}}).catch(()=>{$('#err').hidden=false;$('#err').textContent='The list of districts did not load. Check your internet and reload.'});
+function fill(){const l=D[$('#state').value]||[];$('#district').disabled=!l.length;$('#district').innerHTML=`<option value="">${l.length?'Choose':'Choose state first'}</option>`+l.map(x=>`<option>${x}</option>`).join('')}
+$('#state').onchange=fill;
+const ten=t=>{let d=t.replace(/\D/g,'');if(d.length==12&&d.startsWith('91'))d=d.slice(2);return/^[6-9]\d{9}$/.test(d)?d:''};
+f.addEventListener('submit',e=>{e.preventDefault();const v=Object.fromEntries(new FormData(f)),bad=[];for(const x of f.querySelectorAll('[aria-invalid]'))x.removeAttribute('aria-invalid');
+const no=(n,m)=>{bad.push(m);f.elements[n].setAttribute('aria-invalid','true')};
+for(const n of['Job title','Business name','State','District'])if(!v[n]?.trim())no(n,n+' is needed.');
+for(const n of['Phone','WhatsApp'])if(v[n]&&!ten(v[n]))no(n,n+' must be a 10-digit mobile number.');else if(v[n])v[n]=ten(v[n]);
+if(v.Email&&!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v.Email))no('Email','Check the email address.');
+if(!v.Phone&&!v.WhatsApp&&!v.Email&&!v['How to apply']?.trim())no('Phone','Give a phone, WhatsApp, email or other way to apply.');
+if(v['Last date']&&v['Last date']<new Date().toISOString().slice(0,10))no('Last date','The last date has passed.');
+if(!$('#ok').checked)bad.push('Tick the box to confirm this is a real job.');
+$('#err').hidden=!bad.length;$('#err').textContent=bad.join(' ');if(bad.length){(f.querySelector('[aria-invalid]')||$('#ok')).focus();return}
+const title=`Job post: ${v['Job title'].trim()} at ${v['Business name'].trim()}, ${v.District}`;
+const body=Object.entries(v).map(([k,x])=>`### ${k}\n\n${String(x).trim()||'_No response_'}`).join('\n\n');
+const gh=`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+$('#sum').textContent=Object.entries(v).filter(x=>String(x[1]).trim()).map(([k,x])=>k+': '+x).join('\n');
+$('#viagh').href=gh;$('#viawa').hidden=!OWNER_WHATSAPP;
+if(OWNER_WHATSAPP)$('#viawa').href=`https://wa.me/${OWNER_WHATSAPP}?text=${encodeURIComponent('New job post for EkClick\n\n'+$('#sum').textContent+'\n\nTo approve, open and press Create:\n'+gh)}`;
+$('#steps').innerHTML=(OWNER_WHATSAPP?['Easiest: press Send on WhatsApp, then press send in WhatsApp.','Or, if you have a GitHub account, press the other button and then Create.']:['Press the button and sign in to GitHub, or make a free account.','Press Create to send your post.']).map(x=>`<li>${x}</li>`).join('');
+f.hidden=true;$('#done').hidden=false;scrollTo(0,0)});
+$('#edit').onclick=()=>{f.hidden=false;$('#done').hidden=true};
+}</script></body></html>
