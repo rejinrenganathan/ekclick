@@ -30,6 +30,7 @@ PORTALS = re.compile(r"naukri|indeed|shine\.com|timesjobs|monster|foundit|glassd
 SIGNS = re.compile(rb"schema\.org/(?:addressLocality|addressRegion|addressCountry|postalCode)>")
 QUAD = re.compile(r'^\S+ <https?://schema\.org/(\w+)> ("(?:[^"\\]|\\.)*"(?:@[\w-]+|\^\^<[^>]*>)?|<[^>]*>|_:\S+) <([^>]+)> \.\s*$')
 FAILED = []
+LOOK = {"lines": 0, "parsed": 0, "samples": [], "countries": collections.Counter()}  # what the files hold, printed at the end
 INDIA = {"in", "ind", "india", "bharat", "भारत", "இந்தியா"}
 
 
@@ -148,10 +149,17 @@ def read_file(url):
             return {}
         pipe = subprocess.Popen(f"gzip -dc '{path}' | LC_ALL=C grep -aE 'schema\\.org/(addressLocality|addressRegion|addressCountry|postalCode)>'", shell=True, stdout=subprocess.PIPE)
         for raw in pipe.stdout:
-            m = QUAD.match(raw.decode("utf-8", "replace"))
+            line = raw.decode("utf-8", "replace")
+            LOOK["lines"] += 1
+            if len(LOOK["samples"]) < 6:
+                LOOK["samples"].append(line[:300])
+            m = QUAD.match(line)
             if not m:
                 continue
+            LOOK["parsed"] += 1
             key, value, graph = m.groups()
+            if key == "addressCountry":
+                LOOK["countries"][literal(value)[:20]] += 1
             if graph != page:
                 finish()
                 page, fields = graph, {}
@@ -178,6 +186,9 @@ def main():
                 a[1].update(places)
                 a[2] = (a[2] + pages)[:3]
             print(f"  read {i} of {len(todo)} files, {len(hosts)} websites with jobs in India, {time.time() - began:.0f}s")
+    print(f"Lines with an address: {LOOK['lines']}, understood: {LOOK['parsed']}. Countries: {LOOK['countries'].most_common(25)}")
+    for x in LOOK["samples"]:
+        print("  sample:", x.strip())
     if len(set(FAILED)) > len(todo) // 2 or not hosts:
         print(f"{len(set(FAILED))} of {len(todo)} files could not be downloaded, or no jobs in India were found; keeping the old list.")
         return 1
