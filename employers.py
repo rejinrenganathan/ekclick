@@ -157,7 +157,7 @@ def read_map(zone):
     return found
 
 
-def visit(host):
+def visit(host, extra=()):
     """Returns {} if there is no careers page, or what was found."""
     home = error = None
     for base in (f"https://{host}/", f"http://{host}/"):
@@ -171,6 +171,9 @@ def visit(host):
     if home is None:
         raise error
     out, links = {"boards": sorted(c.boards_in(home))}, []
+    title = re.search(r"<title[^>]*>(.*?)</title>", home, re.S | re.I)
+    if title:
+        out["title"] = re.split(r"\s+[|\-–—:]\s+", c.plain(title.group(1)))[0].strip()[:90]
     root = ".".join(host.split(".")[-3:]).removeprefix("www.")
     for m in re.finditer(r"""<a\s[^>]*href=["']([^"']+)["'][^>]*>(.*?)</a>""", home, re.S | re.I):
         link, label = urllib.parse.urljoin(base, html.unescape(m.group(1)).strip()), c.plain(m.group(2))[:60]
@@ -179,7 +182,11 @@ def visit(host):
         if link.startswith("http") and (p.netloc.endswith(root) or GOOD.search(p.netloc)) and (GOOD.search(label) or GOOD.search(path)) and not BAD.search(label) and not BAD.search(path) and (p.path.strip("/") or GOOD.search(p.netloc)):
             score = (bool(re.search(r"career|vacanc|\bjobs?\b|opening", label, re.I)) + bool(re.search(r"career|vacanc|jobs?|opening", path, re.I)), -len(p.path))
             links.append((score, link.split("#")[0]))
-    for _, link in sorted(set(links), reverse=True)[:2]:
+    tries = [link for _, link in sorted(set(links), reverse=True)[:2]]
+    for u in extra:  # job pages known from Web Data Commons: their listing page, then the page itself
+        parent = u.rstrip("/").rsplit("/", 1)[0] + "/" if u.rstrip("/").count("/") > 3 else ""
+        tries += [x for x in (parent, u) if x and x not in tries and c.allowed(x)]
+    for link in tries[:5]:
         try:
             page = c.quick_get(link)[:3_000_000].decode("utf-8", "replace")
         except Exception:
@@ -211,6 +218,14 @@ def main():
             print(f"Map: {len(found)} employers with a website in the {z} part of India")
         except Exception as e:
             print(f"The {z} map could not be read this time: {type(e).__name__} {e}"[:300])
+    wdc = c.load("wdc_hosts.json", {}).get("hosts", {})  # employers' websites with job data, from Web Data Commons
+    added = 0
+    for host, v in wdc.items():
+        if v["s"] in CODES and not SKIP_SITE.search(host) and host not in sites and "www." + host not in sites:
+            sites[host] = {"name": host.split(".")[0].replace("-", " ").title()[:90], "kind": "Company", "places": v["d"], "s": v["s"], "wdc": 1}
+            added += 1
+    if added:
+        print(f"Web Data Commons: {added} new employer websites with job data")
     order = list(CODES)
     wait = lambda v: 7 if v.get("page") else 45
     todo = sorted((h for h, v in sites.items() if v.get("day", "") <= days(wait(v)) or not v.get("day")), key=lambda h: (bool(sites[h].get("day")), order.index(sites[h]["s"]), sites[h].get("day", "")))
@@ -220,9 +235,12 @@ def main():
             return 0
         v = sites[host]
         try:
-            got = visit(host)
+            got = visit(host, wdc.get(host.removeprefix("www."), {}).get("u", [])[:1] if v.get("wdc") else ())
             for k in ("page", "open", "roles", "data", "boards", "fails"):
                 v.pop(k, None)
+            title = got.pop("title", "")
+            if v.get("wdc") and len(title) > 2 and not re.search(r"home|welcome|index|untitled", title, re.I):
+                v["name"] = title
             v.update({k: x for k, x in got.items() if x})
         except Exception:
             v["fails"] = v.get("fails", 0) + 1
@@ -245,7 +263,7 @@ def main():
     for v in sites.values():
         for b in v.get("boards", []):
             shared["boards"].setdefault(b, ["", 0])
-    shared["pages"] = sorted(v["page"] for v in sites.values() if v.get("data") and v["page"].startswith("https://"))[:150]
+    shared["pages"] = sorted(v["page"] for v in sites.values() if v.get("data") and v["page"].startswith("https://"))[:600]
     c.save("boards.json", json.dumps(shared, separators=(",", ":")).replace('],"', '],\n"'))
     c.save("employers_state.json", json.dumps(state, ensure_ascii=False, separators=(",", ":")).replace('},"', '},\n"'))
     print(f"Visited {done} of {len(todo)} waiting websites. {total} local employers with a careers page, {sum(bool(v.get('open')) for v in sites.values())} mention openings, {len(shared['pages'])} with standard job data.")

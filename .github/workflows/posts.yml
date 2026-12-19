@@ -11,7 +11,7 @@ permissions:
 concurrency: posts
 jobs:
   posts:
-    if: github.event_name != 'issues' || startsWith(github.event.issue.title, 'Job post')
+    if: github.event_name != 'issues' || startsWith(github.event.issue.title, 'Job post') || startsWith(github.event.issue.title, 'Report')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -1,0 +1,24 @@
+name: Find employer websites (Web Data Commons)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 20 3 * *"
+permissions:
+  contents: write
+concurrency: wdc
+jobs:
+  wdc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 wdc.py
+      - name: Save the list
+        run: |
+          git config user.name "job collector"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -f wdc_hosts.json ] || exit 0
+          git add wdc_hosts.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Update employer websites from Web Data Commons"
+          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 5; done

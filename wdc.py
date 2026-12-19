@@ -1,0 +1,191 @@
+"""Find Indian employers' websites in the Web Data Commons JobPosting data set.
+
+Web Data Commons (University of Mannheim) extracts the schema.org data that
+websites publish for search engines from the Common Crawl, and offers one
+download per class. The JobPosting download lists millions of job pages with
+their address. This keeps the websites whose jobs are in an Indian district,
+leaves out the big job portals, and writes wdc_hosts.json. employers.py then
+visits those websites like the ones found on the map, and collector.py reads
+their live job data every day.
+
+Runs once a month: the data set itself is renewed about once a year.
+"""
+import collections
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+import collector as c
+
+RELEASES = ["2026-12", "2025-12", "2024-12", "2023-12"]
+STATS = "https://webdatacommons.org/structureddata/{}/stats/schema_org_subsets.html"
+PORTALS = re.compile(r"naukri|indeed|shine\.com|timesjobs|monster|foundit|glassdoor|linkedin|apna\.co|workindia|freshersworld|quikr|olx|jobhai|internshala|instahyre|iimjobs|hirist|cutshort|wellfound|angel\.co|ziprecruiter|jooble|adzuna|careerjet|simplyhired|talent\.com|jobrapido|google|facebook|sarkari|recruitment\.guru|freejobalert|jagranjosh|careerpower|testbook|adda247|jobsora|whatjobs|jora|neuvoo|bebee|jobted|placementindia|clickindia|click\.in|sulekha|justdial|indiamart|govtjob|employmentnews|rojgar|vacancy|jobsalert|jobs?portal|hiringalert|jobskar|kalvi|tnjob|qatar|dubai|gulf", re.I)
+SIGNS = re.compile(rb"schema\.org/(?:addressLocality|addressRegion|addressCountry|postalCode)>")
+QUAD = re.compile(r'^\S+ <https?://schema\.org/(\w+)> ("(?:[^"\\]|\\.)*"(?:@[\w-]+|\^\^<[^>]*>)?|<[^>]*>|_:\S+) <([^>]+)> \.\s*$')
+INDIA = {"in", "ind", "india", "bharat", "भारत", "இந்தியா"}
+
+
+def get(url, timeout=60):
+    req = urllib.request.Request(url, headers={"User-Agent": c.AGENT})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def files():
+    """The JobPosting download files of the newest release that has them."""
+    for rel in RELEASES:
+        try:
+            page = get(STATS.format(rel))
+        except Exception as e:
+            print(f"  {rel}: {type(e).__name__}")
+            continue
+        links = [urllib.parse.urljoin(STATS.format(rel), h) for h in re.findall(r"""href=["']([^"']+)["']""", page)]
+        mine = [u for u in links if re.search(r"JobPosting", u) and not re.search(r"sample|lookup|stats|\.csv", u, re.I)]
+        out = []
+        for u in mine:
+            if u.endswith(".gz"):
+                out.append(u)
+                continue
+            try:  # a folder or a list of files
+                body = get(u)
+            except Exception:
+                continue
+            out += [urllib.parse.urljoin(u, h) for h in re.findall(r"""href=["']([^"'?]+\.gz)["']""", body)]
+            out += [x.strip() for x in body.splitlines() if x.strip().startswith("http") and x.strip().endswith(".gz")]
+        out = sorted(set(out))
+        print(f"  {rel}: {len(out)} JobPosting files")
+        if out:
+            return rel, out
+    return "", []
+
+
+def literal(v):
+    if v.startswith('"'):
+        v = v[1:v.rindex('"')]
+        try:
+            v = json.loads('"' + v + '"')
+        except Exception:
+            v = v.replace('\\"', '"')
+    elif v.startswith("<"):
+        v = v[1:-1].rsplit("/", 1)[-1]
+    else:
+        return ""
+    return re.sub(r"\s+", " ", v).strip()[:120]
+
+
+# places: district names and other names for them, and city names
+NAMES = {}
+for st, ds in c.DISTRICTS.items():
+    for d in ds:
+        NAMES.setdefault(d.lower(), (st, d))
+for city, (d, st) in c.CITIES.items():
+    NAMES.setdefault(city.lower(), (st, d))
+STATE_NAMES = {s.lower(): s for s in c.STATES}
+STATE_NAMES.update({"tn": "Tamil Nadu", "tamilnadu": "Tamil Nadu", "kerela": "Kerala", "orissa": "Odisha", "pondicherry": "Puducherry", "new delhi": "Delhi", "nct of delhi": "Delhi", "bengaluru": "Karnataka", "bangalore": "Karnataka", "ka": "Karnataka", "mh": "Maharashtra", "up": "Uttar Pradesh", "ap": "Andhra Pradesh", "ts": "Telangana", "tg": "Telangana"})
+
+
+def place(f):
+    """(state, district or '') for one job page, or None if it is not in India."""
+    country = f.get("addressCountry", "").lower()
+    pin = re.fullmatch(r"[1-8]\d{2}\s?\d{3}", f.get("postalCode", "").strip())
+    words = [f.get("addressLocality", ""), f.get("addressRegion", "")]
+    state = next((STATE_NAMES[w.lower().strip(" .")] for w in words[::-1] if w.lower().strip(" .") in STATE_NAMES), "")
+    hit = None
+    for w in words:
+        for part in re.split(r",|/|\s-\s", w):
+            p = part.lower().strip(" .")
+            if p in NAMES and (not state or NAMES[p][0] == state):
+                hit = NAMES[p]
+                break
+        if hit:
+            break
+    if country and country not in INDIA:
+        return None
+    if not country and not pin:
+        return None
+    if hit:
+        return hit
+    return (state, "") if state else None
+
+
+def read_file(url):
+    """Job pages in India from one file: {host: [pages, Counter of places, sample pages]}."""
+    hosts, page, fields = {}, None, {}
+
+    def finish():
+        if page and fields:
+            p = place(fields)
+            if p:
+                host = urllib.parse.urlsplit(page).netloc.lower().removeprefix("www.")
+                h = hosts.setdefault(host, [0, collections.Counter(), []])
+                h[0] += 1
+                h[1][p] += 1
+                if len(h[2]) < 3:
+                    h[2].append(page)
+
+    for attempt in range(3):
+        try:
+            pipe = subprocess.Popen(f"curl -sSfL --retry 3 -A '{c.AGENT}' '{url}' | gzip -dc | LC_ALL=C grep -aE 'schema\\.org/(addressLocality|addressRegion|addressCountry|postalCode)>'",
+                                    shell=True, stdout=subprocess.PIPE)
+            for raw in pipe.stdout:
+                m = QUAD.match(raw.decode("utf-8", "replace"))
+                if not m:
+                    continue
+                key, value, graph = m.groups()
+                if graph != page:
+                    finish()
+                    page, fields = graph, {}
+                fields.setdefault(key, literal(value))
+            finish()
+            if pipe.wait() not in (0, 1):  # grep gives 1 when nothing matched
+                raise OSError(f"download stopped ({pipe.returncode})")
+            return hosts
+        except Exception as e:
+            print(f"  {url.rsplit('/', 1)[-1]}: {e}; trying again" if attempt < 2 else f"  {url}: {e}")
+            hosts, page, fields = {}, None, {}
+            time.sleep(20)
+    return hosts
+
+
+def main():
+    began = time.time()
+    rel, todo = files()
+    if not todo:
+        print("No JobPosting files found; keeping the old list.")
+        return
+    if os.environ.get("EK_WDC_FILES"):
+        todo = todo[: int(os.environ["EK_WDC_FILES"])]
+    hosts = {}
+    with ThreadPoolExecutor(3) as pool:
+        for i, got in enumerate(pool.map(read_file, todo), 1):
+            for h, (n, places, pages) in got.items():
+                a = hosts.setdefault(h, [0, collections.Counter(), []])
+                a[0] += n
+                a[1].update(places)
+                a[2] = (a[2] + pages)[:3]
+            print(f"  read {i} of {len(todo)} files, {len(hosts)} websites with jobs in India, {time.time() - began:.0f}s")
+    out, portals = {}, 0
+    for h, (n, places, pages) in hosts.items():
+        districts = {p for p in places if p[1]}
+        if PORTALS.search(h) or len(districts) > 40 or n > 3000:
+            portals += 1
+            continue
+        (st, _), _ = places.most_common(1)[0]
+        if st not in c.DISTRICTS:
+            continue
+        ds = [d for (s, d), _ in places.most_common() if s == st and d][:8]
+        out[h] = {"s": st, "d": ds, "n": n, "u": pages}
+    json.dump({"release": rel, "made": c.NOW.date().isoformat(), "hosts": dict(sorted(out.items()))},
+              open(os.path.join(c.HERE, "wdc_hosts.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    by_state = collections.Counter(v["s"] for v in out.values())
+    print(f"Web Data Commons {rel}: {len(out)} employer websites with jobs in India (left out {portals} job portals). {sum(bool(v['d']) for v in out.values())} have a district. Top: {by_state.most_common(8)}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

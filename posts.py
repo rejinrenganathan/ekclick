@@ -1,11 +1,13 @@
-"""Jobs posted by local employers, kept as GitHub issues.
+"""Jobs posted by local employers, kept as GitHub issues, checked automatically.
 
-An employer fills post.html. It opens a GitHub issue titled "Job post: ...",
-either from the employer's own account or, through WhatsApp, from the owner's.
-A post is shown when the owner wrote the issue or added the "approved" label.
-Posts approved by label are copied once, so later edits by the employer don't
-change what is shown; remove and add the label again to take a new copy.
-Closing the issue removes the post. Writes posts.json.
+An employer fills post.html, which opens a GitHub issue titled "Job post: ...".
+Each post is checked by rules below and published without anyone approving it.
+It is left out when it asks applicants for money, has links, has no valid way
+to apply, names an unknown place, comes from someone with more than 5 posts,
+or is reported by 2 different people ("Report: post:N" issues). The owner can
+still force a post on ("approved" label) or off ("blocked" label, or close it).
+The poster gets one comment saying whether the post is shown, and why not.
+Writes posts.json.
 """
 import datetime as dt
 import json
@@ -16,6 +18,9 @@ import urllib.request
 REPO = os.environ.get("GITHUB_REPOSITORY", "rejinrenganathan/ekclick")
 TOKEN = os.environ.get("GITHUB_TOKEN", "")
 TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}
+MONEY = re.compile(r"(?<![a-z])(?:fees?|deposit|registration (?:charges?|amount|money)|processing (?:fees?|charges?)|advance (?:payment|amount|money)|refundable|pay (?:rs\.?|₹|inr)|send (?:rs\.?|₹|money)|upi|paytm|gpay|phonepe|கட்டணம்|டெபாசிட்|முன்பணம்|வைப்புத்தொகை)(?![a-z])", re.I)
+LINKS = re.compile(r"https?://|www\.|\.(?:com|in|net|org|xyz|link|ly)/", re.I)
+MAX_POSTS = 5
 DAYS = 45
 FIELDS = ["Job title", "Business name", "State", "District", "Area or town", "Kind of work",
           "Salary per month", "Experience", "Qualification", "Openings", "Last date",
@@ -59,6 +64,19 @@ def digits(t):
     return d if len(d) == 10 and d[0] in "6789" else ""
 
 
+def problem(issue):
+    """Why a post can't be shown automatically, or ''."""
+    f = fields(issue["body"])
+    text = " ".join(v for k, v in f.items() if k != "Salary per month")
+    if MONEY.search(text):
+        return "it mentions money, fees or deposits from applicants. EkClick never shows jobs that ask job seekers to pay"
+    if LINKS.search(text):
+        return "it contains a web link. Please give a phone, WhatsApp, email or address instead"
+    if not post(issue):
+        return "the job title, business name, state or a way to apply is missing or not valid"
+    return ""
+
+
 def post(issue):
     f = fields(issue["body"])
     title, firm, state = short(f.get("Job title", ""), 90), short(f.get("Business name", ""), 90), f.get("State", "").strip()
@@ -97,24 +115,56 @@ def main():
             api("/labels", "POST", {"name": "approved", "color": "1a7f37", "description": "Show this job post on EkClick"})
         except Exception:
             pass
-    issues, page = [], 1
+    issues, reports, page = [], {}, 1
     while page < 20:
         got = api("/issues?state=open&per_page=100&page=%d" % page)
-        issues += [i for i in got if "pull_request" not in i and i["title"].lower().startswith("job post")]
+        for i in got:
+            if "pull_request" in i:
+                continue
+            if i["title"].lower().startswith("job post"):
+                issues.append(i)
+            m = re.match(r"report:?\s*post:?\s*(\d+)", i["title"], re.I)
+            if m:
+                reports.setdefault(int(m.group(1)), set()).add(i["user"]["login"])
         if len(got) < 100:
             break
         page += 1
-    today, out = dt.date.today().isoformat(), []
-    for i in issues:
+    try:
+        told = json.load(open("posts.json")).get("told", {})
+    except Exception:
+        told = {}
+    today, out, count = dt.date.today().isoformat(), [], {}
+    for i in sorted(issues, key=lambda i: i["number"]):
+        n, who = i["number"], i["user"]["login"]
+        labels = {l["name"].lower() for l in i["labels"]}
         owner = i.get("author_association") in TRUSTED
-        labelled = any(l["name"].lower() == "approved" for l in i["labels"])
-        if not owner and not labelled:
-            continue
-        p = post(i) if owner or "post:%d" % i["number"] not in old else old["post:%d" % i["number"]]
-        if p and p["until"] >= today:
+        count[who] = count.get(who, 0) + 1
+        if "blocked" in labels:
+            why = "it was removed by EkClick"
+        elif owner or "approved" in labels:
+            why = "" if post(i) else "the job title, business name, state or a way to apply is missing or not valid"
+        elif len(reports.get(n, set()) - {who}) >= 2:
+            why = "people reported it"
+        elif count[who] > MAX_POSTS:
+            why = "you already have %d posts open. Close old ones that are filled" % MAX_POSTS
+        else:
+            why = problem(i)
+        p = None if why else post(i)
+        if p and p["until"] < today:
+            p, why = None, "its last date has passed"
+        if p:
             out.append(p)
+        say = "shown" if p else why
+        if TOKEN and told.get(str(n)) != say:
+            text = ("Thank you. Your job is now shown on EkClick in %s until %s. Close this issue when the job is filled." % (p["location"], dt.date.fromisoformat(p["until"]).strftime("%d %b %Y"))
+                    if p else "Your job is not shown on EkClick because %s. Edit the post to fix it and it is checked again." % why)
+            try:
+                api("/issues/%d/comments" % n, "POST", {"body": text})
+                told[str(n)] = say
+            except Exception as e:
+                print("could not comment on", n, e)
     out.sort(key=lambda p: p["date"], reverse=True)
-    json.dump({"updated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "posts": out},
+    json.dump({"updated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "posts": out, "told": told},
               open("posts.json", "w"), ensure_ascii=False, indent=0)
     print("posts shown:", len(out), "of", len(issues), "open job post issues")
 
