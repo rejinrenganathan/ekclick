@@ -20,6 +20,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main
       - name: Install notice reading tools
         continue-on-error: true
         run: sudo apt-get update -q && sudo apt-get install -yq poppler-utils tesseract-ocr tesseract-ocr-tam osmium-tool
@@ -38,8 +40,8 @@ jobs:
           [ -f details.json ] && git add details.json
           [ -f employers_state.json ] && git add employers employers_state.json
           git diff --cached --quiet || git commit -m "Update jobs"
-          git pull --rebase origin "$GITHUB_REF_NAME"
-          git push origin "HEAD:$GITHUB_REF_NAME"
+          git pull --rebase -X theirs origin main
+          git push origin HEAD:main
           mkdir site && cp index.html post.html scan.html jobs.json districts.json site/ && { [ -f posts.json ] && cp posts.json site/ || true; } && cp -r employers site/
       - uses: actions/upload-pages-artifact@v4
         with:
