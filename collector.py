@@ -119,33 +119,41 @@ DISTRICT_STATE = {d: v[0] for d, v in _count.items() if len(v) == 1 and len(d) >
 NEEDS_INDIA = {"salem", "hyderabad", "delhi"}  # also names of places in other countries
 
 CATEGORIES = [  # first match wins
-    ("Police, defence and security", r"police|constable|home guard|army|navy|air ?force|fire ?(?:man|men|service)|jail|prison|security (?:guard|officer|supervisor)|watchm[ae]n|ex-?servicem[ae]n"),
-    ("Doctors, nurses and health", r"nurse|nursing|doctor|medical|pharmacist|pharmacy|pharma|physician|surgeon|anm|radiographer|audiologist|physiotherap(?:y|ist)|paramedic|dental|dentist|health (?:visitor|worker|inspector|society|mission|officer)|siddha|ayush|hospital|nhm|clinical|therapist|asha workers?|lab(?:oratory)? (?:technician|assistant)"),
-    ("Teaching and training", r"teachers?|teaching|lecturer|professor|tutor|faculty|educator|school|instructor|trainer|tgt|pgt"),
+    ("Police, defence and security", r"police|constable|sub-?inspector|home guard|army|navy|air ?force|fire ?(?:man|men|service)|jail|prison|security (?:guard|officer|supervisor)|watchm[ae]n|ex-?servicem[ae]n"),
+    ("Religious and trust posts", r"pastor|church|parish|bible|christian|ministry|priests?|archakas?|poojari|pujari|temple|devaswom|mosque|imam|madrasa|muezzin|dargah|gurudwara"),
+    ("Beauty and salon", r"beautician|beauty|salon|spa therapist|makeup|make-up|hair ?dresser|hair stylist|barber|nail (?:artist|technician)|cosmetolog\w*|mehendi"),
+    ("Doctors, nurses and health", r"nurse|nursing|doctor|medical|\w+ologists?|technologists?|radiolog\w*|sonographer|mammograph\w*|dialysis|cardiac|cardiolog\w*|allergist|optometr\w*|x-?ray|ecg|phlebotom\w*|ot technician|healthcare|surgical|lab technologist|pharmacist|pharmacy|pharma|physician|surgeon|anm|radiographer|audiologist|physiotherap(?:y|ist)|paramedic|dental|dentist|health (?:visitor|worker|inspector|society|mission|officer)|siddha|ayush|hospital|nhm|clinical|therapist|asha workers?|lab(?:oratory)? (?:technician|assistant)"),
+    ("Teaching and training", r"teachers?|teaching|prt|academic co-?ordinator|principal(?= (?:at|in|for)\b)|(?<=for )principal|lecturer|professor|tutor|faculty|educator|school|instructor|trainer|tgt|pgt"),
     ("Drivers and delivery", r"drivers?|delivery (?:partner|executive|associate|boy)|rider|courier|chauffeur"),
-    ("Electrician, ITI and trades", r"electrician|plumber|fitter|welder|mechanic|carpenter|machinist|turner|painter|iti|lineman|wireman|hvac"),
+    ("Fishing, ships and marine", r"fisher(?:y|ies|man|men)|fishing|marine|seafarers?|seam[ae]n|deck (?:cadet|hand|officer)|vessel|ship(?:yard)?|boat|offshore|port (?:operator|officer)|seafood|aquaculture"),
+    ("Rubber and plantation", r"rubber|plantation|tappers?|tapping|cashew|coconut|tea (?:estate|garden)|coffee estate|spices"),
+    ("Tailoring and garments", r"tailor\w*|garments?|stitch\w*|sewing|textiles?|weav\w*|embroider\w*|knitting|fabric|apparel"),
+    ("Mechanic and automobile", r"mechanic|automobile|auto ?mobile|two[- ]wheeler|four[- ]wheeler|car (?:wash|service|detailing)|denting|tyre|workshop|service advisor|vehicle|truck|motor"),
+    ("Electrician, ITI and trades", r"electrician|plumber|fitter|welder|carpenter|machinist|turner|painter|iti|lineman|wireman|hvac|technicians?|foreman|scaffold\w*|rigger|ndt|instrument|draftsman|draughtsman|mason|operators?|hse|safety officer|inspector|qc|transmission line|tower erection"),
     ("Hotel, kitchen and travel", r"cook|chef|kitchen|hotel|waiter|steward|housekeeping|barista|restaurant|hospitality|travel|tour"),
     ("Helpers and cleaning", r"helpers?|cleaner|sweeper|sanitary|attenders?|attendants?|peon|multi ?-?purpose (?:helper|worker|staff)|mts|labour(?:er)?|gardener|kotwals?|caretaker"),
     ("Village and welfare posts", r"panchayat|village|anganwadi|block co-?ordinator|counsell?ors?|case worker|social workers?|protection (?:officer|unit|office)|support persons?|child helpline|one stop cent(?:er|re)|livelihoods?|juvenile"),
+    ("Real estate and property", r"real estate|property|properties|leasing|realtor|broker"),
+    ("Translation and languages", r"translat\w*|interpreters?|linguist\w*|subject matter expert|(?:english|tamil|hindi|arabic|telugu|bengali|marathi|malayalam|kannada|french|german|japanese) (?:language|speaker|expert|specialist|reviewer|annotator|writer)"),
     ("Law", r"advocates?|lawyer|legal|counsel|law officers?|paralegal"),
     ("Office and data entry", r"data entry|typist|clerk|steno(?:grapher)?|office assistant|office admin(?:istrator)?|receptionist|front (?:desk|office)|executive assistant|administrative|secretary|back office|record keeper"),
     ("Construction and civil", r"civil (?:engineer\w*|works?)|engineer \(civil\)|site engineer|construction|surveyor|quantity survey|overseer|draughtsman|autocad|road safety"),
     ("Electrical and mechanical engineering", r"engineer \((?:electrical|mechanical)\)|(?:electrical|mechanical|electronics) engineer\w*"),
     ("Factory and production", r"production|manufacturing|factory|plant|machine operator|assembly|quality (?:inspector|control)|mechanical|electrical engineer|maintenance|industrial|automotive|process engineer"),
     ("Farming, animals and environment", r"agricultur\w*|farm(?:er|ing)?|horticultur\w*|veterinary|fisheries|forest|dairy|krishi|environment(?:al)?|sustainability"),
-    ("Banking and insurance", r"bank(?:ing)?|insurance|loans?|lending|credit|collections?|underwrit\w*|branch (?:manager|relationship)|relationship manager|actuar\w*"),
+    ("Banking and insurance", r"bank(?:ing)?|traders?|quantitative (?:trader|researcher|analyst)|insurance|loans?|lending|credit|collections?|underwrit\w*|branch (?:manager|relationship)|relationship manager|actuar\w*"),
     ("Internships and trainees", r"intern|internship|trainee|apprentice(?:ship)?"),
     ("Data and AI", r"data|machine learning|ml|ai|analytics|analyst|scientist|bi"),
     ("Design and media", r"design|designer|ux|ui|creative|video|photograph\w*|animat\w*|journalist|editor|content|writer|copywriter"),
-    ("IT and software", r"software|developer|engineer|engineering|sre|devops|frontend|backend|full ?stack|android|ios|qa|sdet|security|architect|technical|technology|it|cloud|programmer|computer"),
+    ("IT and software", r"software|developer|engineer|engineering|sre|devops|frontend|backend|full ?stack|android|ios|qa|sdet|security|architect|technical|technology|it|cloud|programmer|computer|sap|oracle|java|python|salesforce|network|system administrator|sysadmin"),
     ("Product and projects", r"product|program|project|scrum"),
-    ("Customer support and calls", r"support|customer|service desk|helpdesk|call cent(?:er|re)|telecaller|bpo|voice process"),
-    ("Sales and marketing", r"sales|account (?:executive|manager|director)|marketing|growth|brand|business development|partnerships?|seo|social media|merchandis\w*|field executive"),
+    ("Customer support and calls", r"support|customer|service desk|helpdesk|call cent(?:er|re)|tele ?callers?|bpo|voice process"),
+    ("Sales and marketing", r"sales|account (?:executive|manager|director)|marketing|growth|brand|business development|partnerships?|seo|social media|merchandis\w*|field executives?"),
     ("Shops and retail", r"store|retail|cashier|shop|showroom|category"),
     ("Accounts and finance", r"finance|financial|accounts?|accounting|accountant|audit|auditor|tax|payroll|treasury|compliance|risk"),
     ("HR and hiring", r"hr|human resources|people|recruiter|recruiting|recruitment executive|talent"),
     ("Warehouse and logistics", r"supply|logistics|warehouse|inventory|procurement|fulfil+ment|shipping|fleet"),
-    ("Managers and operations", r"operations?|manager|lead|associate|director|head|supervisor|coordinator"),
+    ("Managers and operations", r"operations?|manager|lead|associate|director|head|supervisor|coordinator|chief|gm|consultant|specialist|expert|executive|officer|administrator|admin|assistant|strategist|researcher|controller|analyst"),
 ]
 
 
@@ -505,7 +513,7 @@ def iso(text, month_first=False):
         return ""
 
 
-NOT_FOR_GOVERNMENT = {"Other", "Managers and operations", "Product and projects", "Sales and marketing", "HR and hiring", "Shops and retail", "Design and media", "Customer support and calls", "Data and AI", "Factory and production", "Warehouse and logistics"}
+NOT_FOR_GOVERNMENT = {"Other", "Real estate and property", "Translation and languages", "Beauty and salon", "Managers and operations", "Product and projects", "Sales and marketing", "HR and hiring", "Shops and retail", "Design and media", "Customer support and calls", "Data and AI", "Factory and production", "Warehouse and logistics"}
 
 
 def notice(source, title, org, location, places, url, date, last, **extra):
@@ -537,7 +545,7 @@ def quick_get(url):
         return r.read()
 
 
-def district_notices(source, state, district, page, text):
+def district_notices(source, state, district, page, text, org=""):
     for cells, links in table_rows(text):
         if cells and re.fullmatch(r"\d{0,4}[.)]?", cells[0]):
             cells = cells[1:]  # serial number column
@@ -553,7 +561,7 @@ def district_notices(source, state, district, page, text):
         if word(NOT_A_VACANCY, title) or NOT_A_VACANCY_HINDI.search(title) or not is_open(date, last):
             continue
         files = [u for u in (urllib.parse.urljoin(page, l) for l in links) if u.startswith("https://")]
-        yield notice(source, title[:220], f"{district} district administration", f"{district}, {state}", [[state, district]], files[0] if files else page, date, last)
+        yield notice(source, title[:220], org or f"{district} district administration", f"{district}, {state}", [[state, district]], files[0] if files else page, date, last)
 
 
 STATE_SITES = {"Andhra Pradesh": "ap.gov.in", "Odisha": "odisha.gov.in", "Rajasthan": "rajasthan.gov.in", "Assam": "assam.gov.in", "Bihar": "bih.nic.in",
@@ -601,6 +609,18 @@ def district_site(job):
         except Exception as e:
             error = e
     raise error
+
+
+def court_site(job):
+    """Read the recruitment page of one district court (eCourts sites, like kanniyakumari.dcourts.gov.in)."""
+    state, district, slug, known, key = job
+    page = known or f"https://{slug}.dcourts.gov.in/notice-category/recruitments/"
+    if not allowed(page):
+        raise ValueError("the site does not allow tools on this page")
+    text = quick_get(page).decode("utf-8", "replace")
+    if not word(re.escape(district), plain(text)[:20000]) and not word(re.escape(slug), text.lower()[:20000]):
+        raise ValueError("this court site is for another district")
+    return page, list(district_notices("court/" + key, state, district, page, text, f"{district} District Court"))
 
 
 def notice_page(p):
@@ -715,6 +735,8 @@ def main():
             districts.setdefault(st, []).append((name, slug if "=" in n else re.sub(r"[^a-z0-9]", "", name.lower())))
     sites = state.setdefault("districts", {})  # slug -> [page that worked or "", day last tried]
     wait_until = (NOW - timedelta(days=3)).date().isoformat()
+    courts = state.setdefault("courts", {})  # the same, for district courts
+    court_wait = (NOW - timedelta(days=10)).date().isoformat()
     visits, used = [], set()
     for st, l in districts.items():
         for d, slug in l:
@@ -723,16 +745,21 @@ def main():
             page, tried_on = sites.get(key, ["", ""])
             if slug and (page or tried_on < wait_until):
                 visits.append((st, d, slug, page, key))
-    visits.sort(key=lambda v: (not v[3], v[0] != "Tamil Nadu"))
+            page, tried_on = courts.get(key, ["", ""])
+            if slug and (page or tried_on < court_wait):
+                visits.append((st, d, slug, page, "court:" + key))
+    visits.sort(key=lambda v: (not v[3], v[0] != "Tamil Nadu", v[4].startswith("court:")))
 
     def visit(job):
         page, key = [""], job[4]
+        court = key.startswith("court:")
+        job = (*job[:4], key[6:] if court else key)
 
         def fetch(j):
-            page[0], found = district_site(j)
+            page[0], found = (court_site if court else district_site)(j)
             return found
-        s, got = read("district/" + key, fetch, job)
-        sites[key] = [page[0] or job[3], today]
+        s, got = read(("court/" if court else "district/") + job[4], fetch, job)
+        (courts if court else sites)[job[4]] = [page[0] or job[3], today]
         return s, got
 
     results, district_start = [], time.time()
@@ -743,7 +770,9 @@ def main():
                 break
             results += pool.map(visit, visits[i:i + 36])
     tried = [s for s, _ in results]
-    print(f"District sites: {sum(s['ok'] for s in tried)} of {len(tried)} read, {sum(s['count'] for s in tried)} open notices")
+    for label, part in (("District sites", "district/"), ("District courts", "court/")):
+        some = [s for s in tried if s["name"].startswith(part)]
+        print(f"{label}: {sum(s['ok'] for s in some)} of {len(some)} read, {sum(s['count'] for s in some)} open notices")
     reasons = {}
     for s in tried:
         if not s["ok"]:
@@ -789,7 +818,7 @@ def main():
     known = [v for v in boards.values() if v[1] >= 0]
     save("jobs.json", json.dumps({
         "updated": NOW.isoformat(), "boards_known": len(known), "boards_checked": sum(bool(v[0]) for v in known),
-        "districts_known": sum(bool(v[0]) for v in sites.values()), "districts": DISTRICTS, "cities": CITIES, "abroad": sorted({p[0] for j in unique if j["kind"] == "Foreign" for p in j["places"]}), "states": STATES, "needs_india": sorted(NEEDS_INDIA), "categories": CATEGORIES,  # used by the Refresh button
+        "districts_known": sum(bool(v[0]) for v in sites.values()), "courts_known": sum(bool(v[0]) for v in courts.values()), "districts": DISTRICTS, "cities": CITIES, "abroad": sorted({p[0] for j in unique if j["kind"] == "Foreign" for p in j["places"]}), "states": STATES, "needs_india": sorted(NEEDS_INDIA), "categories": CATEGORIES,  # used by the Refresh button
         "sources": sorted(sources, key=lambda s: -s["count"]), "jobs": unique}, ensure_ascii=False).replace('}, {"id"', '},\n{"id"'))
     print(f"Saved {len(unique)} jobs. {len(known)} company boards known, {sum(bool(v[0]) for v in known)} checked so far.")
 
