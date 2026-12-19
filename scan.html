@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Read job ads from a newspaper photo – EkClick</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0F766E" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0A1412" media="(prefers-color-scheme: dark)"><link rel="icon" href="icons/icon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"><title>Read job ads from a newspaper photo – EkClick</title>
 <meta name="robots" content="noindex">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0c1230,#eef1ff);--mute:light-dark(#4f5878,#a5aed0);--zone:light-dark(#eef2ff,#151b33);--line:light-dark(#cdd6f5,#2c365e);--link:light-dark(#1240e0,#9db4ff)}
-*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding-bottom:40px}
+:root{color-scheme:light dark;--bg:light-dark(#F4F7F6,#0A1412);--ink:light-dark(#0B1F1C,#E6F0EE);--mute:light-dark(#4B5E5A,#9DB2AE);--zone:light-dark(#fff,#111D1B);--line:light-dark(#DFE8E5,#22322F);--link:light-dark(#0F766E,#5EC4B6);--bad:light-dark(#B42318,#FF9E94);--acc:light-dark(#0F766E,#5EC4B6);--on:light-dark(#fff,#04201C)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,Roboto,sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:40px}
 h1,h2,p{margin:0}h1{font-size:28px;line-height:1.15}h2{font-size:18px}.wrap{max-width:720px;margin:auto;padding-inline:16px}.mute{color:var(--mute);font-size:14px}a{color:var(--link)}
-header{background:#1240e0;color:#fff;padding:18px 0 20px}header a{color:#fff}header p{margin-top:8px}
+header{background:var(--acc);color:var(--on);padding:calc(14px + env(safe-area-inset-top)) 0 20px}header a{color:var(--on)}header p{margin-top:8px}
 input,select,button,.btn{font:inherit;color:inherit;min-height:48px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:10px 12px;width:100%}
-.btn,.go{background:#1240e0;border-color:#1240e0;color:#fff;font-weight:600;text-decoration:none;display:block;text-align:center;cursor:pointer}
+.btn,.go{background:var(--acc);border-color:var(--acc);color:var(--on);border-radius:14px;min-height:52px;font-weight:600;text-decoration:none;display:block;text-align:center;cursor:pointer}
 label{font-size:14px;font-weight:600;display:block}label>*{margin-top:4px;font-weight:400}:focus-visible{outline:3px solid var(--link);outline-offset:2px}
 .pick{display:block;border:2px dashed var(--line);border-radius:12px;padding:28px 16px;text-align:center;margin-top:20px;font-weight:600;cursor:pointer}.pick input{position:absolute;opacity:0;width:1px;height:1px}
-.ad{background:var(--zone);border-radius:12px;padding:14px;display:grid;gap:10px;margin-top:14px}.raw{white-space:pre-wrap;font-size:14px;color:var(--mute);max-height:9em;overflow:auto;border-left:3px solid var(--line);padding-left:10px;overflow-wrap:anywhere}
+.ad{background:var(--zone);border:1px solid var(--line);border-radius:18px;padding:14px;display:grid;gap:10px;margin-top:14px}.raw{white-space:pre-wrap;font-size:14px;color:var(--mute);max-height:9em;overflow:auto;border-left:3px solid var(--line);padding-left:10px;overflow-wrap:anywhere}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}progress{width:100%;height:10px}
 </style></head><body>
 <header><div class="wrap"><p><a href="post.html">← Post a job</a></p><h1>Read job ads from a photo</h1><p>Take a photo of the job ads in a newspaper. EkClick reads each ad and fills a job post for you to check.</p></div></header>

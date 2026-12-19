@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [collector.py, employers.py, notice_details.py, companies.json, districts.json, index.html, post.html, scan.html, towns.json, .github/workflows/collect.yml]
+    paths: [collector.py, employers.py, notice_details.py, companies.json, districts.json, .github/workflows/collect.yml]
   schedule:
     - cron: "17 1,13 * * *"
 permissions:
@@ -42,7 +42,7 @@ jobs:
           git diff --cached --quiet || git commit -m "Update jobs"
           git pull --rebase -X theirs origin main
           git push origin HEAD:main
-          mkdir site && cp index.html post.html scan.html jobs.json districts.json towns.json site/ && { [ -f posts.json ] && cp posts.json site/ || true; } && cp -r employers site/
+          mkdir site && cp index.html post.html scan.html sw.js manifest.webmanifest jobs.json districts.json towns.json site/ && cp -r icons site/ && { [ -f posts.json ] && cp posts.json site/ || true; } && cp -r employers site/
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site

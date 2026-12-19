@@ -1,0 +1,30 @@
+name: Publish site
+on:
+  push:
+    branches: [main]
+    paths: [index.html, post.html, scan.html, towns.json, sw.js, manifest.webmanifest, "icons/**", .github/workflows/site.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: pages-publish
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - run: |
+          mkdir site && cp index.html post.html scan.html sw.js manifest.webmanifest jobs.json districts.json towns.json site/ && cp -r icons employers site/
+          [ -f posts.json ] && cp posts.json site/ || true
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
