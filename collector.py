@@ -650,7 +650,7 @@ def court_site(job):
 FOUND_TG = {}  # Telegram channels linked from government pages this run: name -> [state, district]
 TG_LINK = re.compile(r"(?:https?:)?//(?:t\.me|telegram\.me)/(?:s/)?([A-Za-z][A-Za-z0-9_]{4,31})(?![A-Za-z0-9_/])")
 TG_JOB = re.compile(r"vacanc|recruit|job ?(?:fair|mela|camp|openings?)|walk-?in|hiring|wanted|required|apply|last date|posts?\b|வேலைவாய்ப்பு|காலிப்பணியிட|காலியிட|பணியிட|தேவை|முகாம்|நேர்காணல்", re.I)
-TG_NOT = re.compile(r"model (?:exam|test)|mock test|test series|class(?:es)? (?:schedule|on)|syllabus|study (?:material|circle)|answer key|hall ticket|admit card|result|coaching|batch|lecture|faculty|quiz|current affairs|google form.*mark|மாதிரி தேர்வு|பயிற்சி வகுப்பு|தேர்வு முடிவு|இலவச பயிற்சி", re.I)
+TG_NOT = re.compile(r"exam (?:date|city|schedule)|update out|answer|cut ?off|admit|model (?:exam|test)|mock test|test series|class(?:es)? (?:schedule|on)|syllabus|study (?:material|circle)|answer key|hall ticket|admit card|result|coaching|batch|lecture|faculty|quiz|current affairs|google form.*mark|மாதிரி தேர்வு|பயிற்சி வகுப்பு|தேர்வு முடிவு|இலவச பயிற்சி", re.I)
 TG_MONEY = re.compile(r"registration fee|processing fee|deposit|advance payment|pay (?:rs|₹)|கட்டணம் செலுத்த|முன்பணம்", re.I)
 TG_DAYS = 21  # posts without a last date are shown this long
 
@@ -689,11 +689,13 @@ def telegram(ch):
             continue
         head = re.split(r"\n|(?<=[.!?])\s", text.strip(), 1)[0].strip(" *•-–📢🔥✅📌")[:150] or text[:150]
         india, places = places_in(text, True)
-        national = re.search(r"\b(?:upsc|ssc|rrb|ibps|rbi|sbi|nabard|railways?|indian (?:army|navy|air force|bank|oil)|central government|all india|isro|drdo|lic|bsf|crpf|cisf|itbp|aiims)\b", text, re.I)
-        if not places and state and not national:
-            places = [[state, district]]
+        gov = bool(re.search(r"govt|government|tnpsc|upsc|ssc|rrb|ibps|rbi|bank|police|railway|அரசு|department|corporation|board|commission|district (?:collector|administration|health)|health society|nhm|municipal|collectorate|panchayat|ஊராட்சி|bhel|ongc|ntpc|aiesl|isro|drdo|air force|army|navy|psu|limited", text, re.I))
+        national = re.search(r"\b(?:upsc|ssc|rrb|ibps|rbi|sbi|nabard|railways?|indian (?:army|navy|air force|bank|oil)|central government|all india|isro|drdo|lic|bsf|crpf|cisf|itbp|aiims|bank of \w+|\w+ bank|bhel|ongc|ntpc|aiesl|bel|hal|coal india|afcat|psu)\b", text, re.I)
+        if national:
+            places = []  # a national recruitment: open to all of India, wherever the body is
+        elif not places and state and not gov:
+            places = [[state, district]]  # a local private job posted on the district's channel
         location = ", ".join(x for x in reversed(places[0]) if x) if places else "All India"
-        gov = bool(re.search(r"govt|government|tnpsc|upsc|ssc|rrb|ibps|rbi|bank|police|railway|அரசு|department|corporation|board|commission|district (?:collector|administration)|panchayat|ஊராட்சி", text, re.I))
         job = notice("telegram/" + name, head, title, location, places, "https://t.me/" + post.group(1), date, last)
         if not gov:
             job.update(kind="Company", category=category(head))
