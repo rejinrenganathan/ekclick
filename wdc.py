@@ -28,6 +28,7 @@ STATS = "https://webdatacommons.org/structureddata/{}/stats/schema_org_subsets.h
 PORTALS = re.compile(r"naukri|indeed|shine\.com|timesjobs|monster|foundit|glassdoor|linkedin|apna\.co|workindia|freshersworld|quikr|olx|jobhai|internshala|instahyre|iimjobs|hirist|cutshort|wellfound|angel\.co|ziprecruiter|jooble|adzuna|careerjet|simplyhired|talent\.com|jobrapido|google|facebook|sarkari|recruitment\.guru|freejobalert|jagranjosh|careerpower|testbook|adda247|jobsora|whatjobs|jora|neuvoo|bebee|jobted|placementindia|clickindia|click\.in|sulekha|justdial|indiamart|govtjob|employmentnews|rojgar|vacancy|jobsalert|jobs?portal|hiringalert|jobskar|kalvi|tnjob|qatar|dubai|gulf", re.I)
 SIGNS = re.compile(rb"schema\.org/(?:addressLocality|addressRegion|addressCountry|postalCode)>")
 QUAD = re.compile(r'^\S+ <https?://schema\.org/(\w+)> ("(?:[^"\\]|\\.)*"(?:@[\w-]+|\^\^<[^>]*>)?|<[^>]*>|_:\S+) <([^>]+)> \.\s*$')
+FAILED = []
 INDIA = {"in", "ind", "india", "bharat", "भारत", "இந்தியா"}
 
 
@@ -59,7 +60,7 @@ def files():
             out += [urllib.parse.urljoin(u, h) for h in re.findall(r"""href=["']([^"'?]+\.gz)["']""", body)]
             out += [x.strip() for x in body.splitlines() if x.strip().startswith("http") and x.strip().endswith(".gz")]
         out = sorted(set(out))
-        print(f"  {rel}: {len(out)} JobPosting files")
+        print(f"  {rel}: {len(out)} JobPosting files, such as {out[:2]}")
         if out:
             return rel, out
     return "", []
@@ -131,8 +132,8 @@ def read_file(url):
 
     for attempt in range(3):
         try:
-            pipe = subprocess.Popen(f"curl -sSfL --retry 3 -A '{c.AGENT}' '{url}' | gzip -dc | LC_ALL=C grep -aE 'schema\\.org/(addressLocality|addressRegion|addressCountry|postalCode)>'",
-                                    shell=True, stdout=subprocess.PIPE)
+            pipe = subprocess.Popen(f"curl -sSfL --retry 3 -A 'Mozilla/5.0 (compatible; {c.AGENT})' '{url}' | gzip -dc | LC_ALL=C grep -aE 'schema\\.org/(addressLocality|addressRegion|addressCountry|postalCode)>'; s=(\"${{PIPESTATUS[@]}}\"); exit $(( s[0] + s[1] ))",
+                                    shell=True, stdout=subprocess.PIPE, executable="/bin/bash")
             for raw in pipe.stdout:
                 m = QUAD.match(raw.decode("utf-8", "replace"))
                 if not m:
@@ -143,10 +144,11 @@ def read_file(url):
                     page, fields = graph, {}
                 fields.setdefault(key, literal(value))
             finish()
-            if pipe.wait() not in (0, 1):  # grep gives 1 when nothing matched
+            if pipe.wait():  # the download or unpacking failed
                 raise OSError(f"download stopped ({pipe.returncode})")
             return hosts
         except Exception as e:
+            FAILED.append(url)
             print(f"  {url.rsplit('/', 1)[-1]}: {e}; trying again" if attempt < 2 else f"  {url}: {e}")
             hosts, page, fields = {}, None, {}
             time.sleep(20)
@@ -170,6 +172,9 @@ def main():
                 a[1].update(places)
                 a[2] = (a[2] + pages)[:3]
             print(f"  read {i} of {len(todo)} files, {len(hosts)} websites with jobs in India, {time.time() - began:.0f}s")
+    if len(set(FAILED)) > len(todo) // 2:
+        print(f"{len(set(FAILED))} of {len(todo)} files could not be downloaded; keeping the old list.")
+        return 1
     out, portals = {}, 0
     for h, (n, places, pages) in hosts.items():
         districts = {p for p in places if p[1]}
