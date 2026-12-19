@@ -34,6 +34,21 @@ LOOK = {"lines": 0, "parsed": 0, "samples": [], "countries": collections.Counter
 INDIA = {"in", "ind", "india", "bharat", "भारत", "இந்தியா"}
 
 
+LISTING = re.compile(r"jobs?|careers?|recruit|vacanc|hiring|exam|govt|government|naukri|rozgar|placement|employ|workers?|talent|staffing|manpower|teacherpost|tuition|abroad|freshers?|sarkari|result|admit|walkin|walk-in|openings?|hire", re.I)
+
+
+ATS = re.compile(r"\.(?:myworkdayjobs|icims|freshteam|jobs2web|theresumator|softgarden|trakstar|zohorecruit|darwinbox|smartrecruiters|workable|recruitee|successfactors|taleo|oraclecloud|ultipro|jobvite|bamboohr|teamtailor|personio|ttcportals|greenhouse|lever|ashbyhq|breezy|keka|hirist)\.", re.I)
+
+
+def portal(host):
+    """Job portals and job blogs, not employers. careers.honeywell.com is an employer; nanbanjobs.com is not."""
+    parts = host.split(".")
+    name = parts[-3] if len(parts) > 2 and parts[-2] in ("co", "com", "org", "net", "ac", "gov", "edu") and len(parts[-1]) == 2 else parts[-2] if len(parts) > 1 else host
+    if ATS.search(host):  # a company's own page on a hiring system it uses
+        return False
+    return bool(PORTALS.search(host) or LISTING.search(name))
+
+
 def get(url, timeout=60):
     req = urllib.request.Request(url, headers={"User-Agent": c.AGENT})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -195,7 +210,7 @@ def main():
     out, portals = {}, 0
     for h, (n, places, pages) in hosts.items():
         districts = {p for p in places if p[1]}
-        if PORTALS.search(h) or len(districts) > 40 or n > 3000:
+        if portal(h) or len(districts) > 40 or n > 3000:
             portals += 1
             continue
         (st, _), _ = places.most_common(1)[0]
