@@ -157,6 +157,23 @@ def read_map(zone):
     return found
 
 
+GENERIC = re.compile(r"home|welcome|index|untitled|career|jobs?\b|opportunit|apply|portal|facebook|work (?:at|with)|join|build|future|start|talent|hiring|openings?|search|vacanc|position|login|sign in", re.I)
+ATS_HOST = re.compile(r"myworkdayjobs|icims|freshteam|jobs2web|theresumator|softgarden|trakstar|zohorecruit|darwinbox|smartrecruiters|workable|recruitee|successfactors|taleo|oraclecloud|ultipro|jobvite|bamboohr|teamtailor|personio|ttcportals|greenhouse|lever|ashbyhq|breezy|keka", re.I)
+
+
+def firm_name(host):
+    """accenture.wd103.myworkdayjobs.com -> Accenture, careers.dhl.com -> DHL."""
+    parts = [p for p in host.lower().removeprefix("www.").split(".") if p]
+    if ATS_HOST.search(host):
+        name = re.sub(r"^(?:india)?(?:careers?|jobs?)-|-(?:careers?|jobs?)$", "", parts[0])
+    else:
+        rest = parts[:-2] if len(parts) > 2 and parts[-2] in ("co", "com", "org", "net", "ac") and len(parts[-1]) == 2 else parts[:-1]
+        rest = [p for p in rest if not re.fullmatch(r"careers?|jobs?|apply|hire|recruit\w*|en|in|india|global|www\d?|career-india|india-?careers", p)] or rest
+        name = rest[-1] if rest else parts[0]
+    name = name.replace("-", " ")
+    return name.upper() if len(name) <= 4 else name.title()
+
+
 def visit(host, extra=()):
     """Returns {} if there is no careers page, or what was found."""
     home = error = None
@@ -239,8 +256,8 @@ def main():
             for k in ("page", "open", "roles", "data", "boards", "fails"):
                 v.pop(k, None)
             title = got.pop("title", "")
-            if v.get("wdc") and len(title) > 2 and not re.search(r"home|welcome|index|untitled", title, re.I):
-                v["name"] = title
+            if v.get("wdc"):
+                v["name"] = title if len(title) > 2 and not GENERIC.search(title) else firm_name(host)
             v.update({k: x for k, x in got.items() if x})
         except Exception:
             v["fails"] = v.get("fails", 0) + 1
