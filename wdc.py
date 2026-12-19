@@ -16,6 +16,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.parse
 import urllib.request
@@ -132,28 +133,31 @@ def read_file(url):
                 if len(h[2]) < 3:
                     h[2].append(page)
 
-    for attempt in range(3):
-        try:
-            pipe = subprocess.Popen(f"curl -sSfL --retry 3 -A 'Mozilla/5.0 (compatible; {c.AGENT})' '{url}' | gzip -dc | LC_ALL=C grep -aE 'schema\\.org/(addressLocality|addressRegion|addressCountry|postalCode)>'; s=(\"${{PIPESTATUS[@]}}\"); exit $(( s[0] + s[1] ))",
-                                    shell=True, stdout=subprocess.PIPE, executable="/bin/bash")
-            for raw in pipe.stdout:
-                m = QUAD.match(raw.decode("utf-8", "replace"))
-                if not m:
-                    continue
-                key, value, graph = m.groups()
-                if graph != page:
-                    finish()
-                    page, fields = graph, {}
-                fields.setdefault(key, literal(value))
-            finish()
-            if pipe.wait():  # the download or unpacking failed
-                raise OSError(f"download stopped ({pipe.returncode})")
-            return hosts
-        except Exception as e:
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "part.gz")
+        for attempt in range(4):
+            try:  # download first, one file at a time: the server refuses many downloads at once
+                subprocess.run(["curl", "-sSfL", "--retry", "6", "--retry-delay", "60", "--retry-all-errors", "-A", "Mozilla/5.0 (compatible; " + c.AGENT + ")", "-o", path, url], check=True, timeout=3600)
+                subprocess.run(["gzip", "-t", path], check=True, timeout=1800)
+                break
+            except Exception as e:
+                print(f"  {url.rsplit('/', 1)[-1]}: {e}; waiting and trying again")
+                time.sleep(120 * (attempt + 1))
+        else:
             FAILED.append(url)
-            print(f"  {url.rsplit('/', 1)[-1]}: {e}; trying again" if attempt < 2 else f"  {url}: {e}")
-            hosts, page, fields = {}, None, {}
-            time.sleep(20)
+            return {}
+        pipe = subprocess.Popen(f"gzip -dc '{path}' | LC_ALL=C grep -aE 'schema\\.org/(addressLocality|addressRegion|addressCountry|postalCode)>'", shell=True, stdout=subprocess.PIPE)
+        for raw in pipe.stdout:
+            m = QUAD.match(raw.decode("utf-8", "replace"))
+            if not m:
+                continue
+            key, value, graph = m.groups()
+            if graph != page:
+                finish()
+                page, fields = graph, {}
+            fields.setdefault(key, literal(value))
+        finish()
+        pipe.wait()
     return hosts
 
 
@@ -166,7 +170,7 @@ def main():
     if os.environ.get("EK_WDC_FILES"):
         todo = todo[: int(os.environ["EK_WDC_FILES"])]
     hosts = {}
-    with ThreadPoolExecutor(3) as pool:
+    with ThreadPoolExecutor(1) as pool:
         for i, got in enumerate(pool.map(read_file, todo), 1):
             for h, (n, places, pages) in got.items():
                 a = hosts.setdefault(h, [0, collections.Counter(), []])
@@ -174,8 +178,8 @@ def main():
                 a[1].update(places)
                 a[2] = (a[2] + pages)[:3]
             print(f"  read {i} of {len(todo)} files, {len(hosts)} websites with jobs in India, {time.time() - began:.0f}s")
-    if len(set(FAILED)) > len(todo) // 2:
-        print(f"{len(set(FAILED))} of {len(todo)} files could not be downloaded; keeping the old list.")
+    if len(set(FAILED)) > len(todo) // 2 or not hosts:
+        print(f"{len(set(FAILED))} of {len(todo)} files could not be downloaded, or no jobs in India were found; keeping the old list.")
         return 1
     out, portals = {}, 0
     for h, (n, places, pages) in hosts.items():
