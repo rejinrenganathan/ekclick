@@ -16,6 +16,7 @@ ol{padding-left:22px;margin:0}li{margin-bottom:6px}
 </style></head><body>
 <header><div class="wrap"><p><a href="./">← Back to job search</a></p><h1>Post a job free</h1><p>For shops, schools, hospitals, hotels, factories and offices. Your job is shown to people searching in your district.</p></div></header>
 <main class="wrap">
+<a class="btn" href="scan.html" style="margin-top:20px;background:var(--zone);color:var(--link);border-color:var(--line)">📷 Have a job ad in the newspaper? Read it from a photo</a>
 <form id="f" novalidate>
 <fieldset><legend>The job</legend>
 <label>Job title *<input name="Job title" required maxlength="90" placeholder="Shop sales staff"></label>
@@ -56,7 +57,7 @@ const REPO='rejinrenganathan/ekclick';
 const CATS=['Shops and retail','Sales and marketing','Beauty and salon','Tailoring and garments','Mechanic and automobile','Fishing, ships and marine','Rubber and plantation','Real estate and property','Religious and trust posts','Hotel, kitchen and travel','Drivers and delivery','Helpers and cleaning','Office and data entry','Accounts and finance','Teaching and training','Doctors, nurses and health','Electrician, ITI and trades','Construction and civil','Factory and production','Warehouse and logistics','Customer support and calls','Police, defence and security','IT and software','Design and media','Farming, animals and environment','Banking and insurance','Managers and operations','HR and hiring','Internships and trainees'];
 const $=s=>document.querySelector(s),f=$('#f'),q=new URLSearchParams(location.search);let D={};
 $('#cat').innerHTML+=CATS.map(c=>`<option>${c}</option>`).join('');
-fetch('districts.json').then(r=>r.json()).then(d=>{for(const[s,v]of Object.entries(d))D[s]=v.split(',').map(x=>x.split('=')[0].trim()).filter(Boolean).sort();$('#state').innerHTML+=Object.keys(D).sort().map(s=>`<option>${s}</option>`).join('');if(D[q.get('s')]){$('#state').value=q.get('s');fill();if(D[q.get('s')].includes(q.get('d')))$('#district').value=q.get('d')}}).catch(()=>{$('#err').hidden=false;$('#err').textContent='The list of districts did not load. Check your internet and reload.'});
+fetch('districts.json').then(r=>r.json()).then(d=>{for(const[s,v]of Object.entries(d))D[s]=v.split(',').map(x=>x.split('=')[0].trim()).filter(Boolean).sort();$('#state').innerHTML+=Object.keys(D).sort().map(s=>`<option>${s}</option>`).join('');const st=q.get('State')||q.get('s'),di=q.get('District')||q.get('d');if(D[st]){$('#state').value=st;fill();if(D[st].includes(di))$('#district').value=di}for(const[k,v]of q)if(!['State','District','s','d'].includes(k)&&f.elements[k]&&f.elements[k].type!='select-one')f.elements[k].value=v.slice(0,800)}).catch(()=>{$('#err').hidden=false;$('#err').textContent='The list of districts did not load. Check your internet and reload.'});
 function fill(){const l=D[$('#state').value]||[];$('#district').disabled=!l.length;$('#district').innerHTML=`<option value="">${l.length?'Choose':'Choose state first'}</option>`+l.map(x=>`<option>${x}</option>`).join('')}
 $('#state').onchange=fill;
 const ten=t=>{let d=t.replace(/\D/g,'');if(d.length==12&&d.startsWith('91'))d=d.slice(2);return/^[6-9]\d{9}$/.test(d)?d:''};

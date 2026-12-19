@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Read job ads from a newspaper photo – EkClick</title>
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0c1230,#eef1ff);--mute:light-dark(#4f5878,#a5aed0);--zone:light-dark(#eef2ff,#151b33);--line:light-dark(#cdd6f5,#2c365e);--link:light-dark(#1240e0,#9db4ff)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding-bottom:40px}
+h1,h2,p{margin:0}h1{font-size:28px;line-height:1.15}h2{font-size:18px}.wrap{max-width:720px;margin:auto;padding-inline:16px}.mute{color:var(--mute);font-size:14px}a{color:var(--link)}
+header{background:#1240e0;color:#fff;padding:18px 0 20px}header a{color:#fff}header p{margin-top:8px}
+input,select,button,.btn{font:inherit;color:inherit;min-height:48px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:10px 12px;width:100%}
+.btn,.go{background:#1240e0;border-color:#1240e0;color:#fff;font-weight:600;text-decoration:none;display:block;text-align:center;cursor:pointer}
+label{font-size:14px;font-weight:600;display:block}label>*{margin-top:4px;font-weight:400}:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.pick{display:block;border:2px dashed var(--line);border-radius:12px;padding:28px 16px;text-align:center;margin-top:20px;font-weight:600;cursor:pointer}.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.ad{background:var(--zone);border-radius:12px;padding:14px;display:grid;gap:10px;margin-top:14px}.raw{white-space:pre-wrap;font-size:14px;color:var(--mute);max-height:9em;overflow:auto;border-left:3px solid var(--line);padding-left:10px;overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}progress{width:100%;height:10px}
+</style></head><body>
+<header><div class="wrap"><p><a href="post.html">← Post a job</a></p><h1>Read job ads from a photo</h1><p>Take a photo of the job ads in a newspaper. EkClick reads each ad and fills a job post for you to check.</p></div></header>
+<main class="wrap">
+<label class="pick" id="pick">📷 Take or choose a photo<input type="file" id="file" accept="image/*"></label>
+<p class="mute" style="margin-top:10px">Tips: one column at a time, flat page, good light, text filling the photo. Reading happens on this phone; the photo is not uploaded. The first time, about 15 MB of reading data is downloaded.</p>
+<div id="work" hidden style="margin-top:16px"><p id="stage" role="status">Getting ready…</p><progress id="bar" max="1" value="0"></progress></div>
+<p id="err" role="alert" style="margin-top:12px;font-weight:600" hidden></p>
+<section id="out" hidden><h2 id="found" style="margin-top:22px"></h2><p class="mute">Check each one against the paper. Only the facts are used: the job, place and contact. We don't copy the ad itself.</p><div id="ads"></div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+<script>{
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+/* job words in Tamil and English, with the title to use */
+const JOBS=[['Driver','டிரைவர்|ஓட்டுநர்|டிரைவர்கள்|driver|drivers'],['Heavy vehicle driver','கனரக|heavy driver|lorry driver|லாரி டிரைவர்'],['Cook','சமையல்|சமையலர்|மாஸ்டர்|பரோட்டா|cook|chef|master'],['Sales staff','சேல்ஸ்|விற்பனை|சேல்ஸ்மேன்|salesman|sales'],['Security guard','செக்யூரிட்டி|காவலாளி|வாட்ச்மேன்|security|watchman'],['Accountant','அக்கவுண்டன்ட்|கணக்காளர்|accountant|tally'],['Tailor','டெய்லர்|தையல்|tailor|tailors'],['Mechanic','மெக்கானிக்|mechanic'],['Electrician','எலக்ட்ரீசியன்|electrician'],['Plumber','பிளம்பர்|plumber'],['Welder','வெல்டர்|welder'],['Teacher','ஆசிரியர்|ஆசிரியைகள்|டீச்சர்|teacher|teachers'],['Nurse','நர்ஸ்|செவிலியர்|nurse|nurses'],['Helper','ஹெல்பர்|உதவியாளர்|helper|helpers'],['Supervisor','சூப்பர்வைசர்|supervisor'],['Manager','மேனேஜர்|manager'],['Receptionist','ரிசப்ஷனிஸ்ட்|receptionist'],['Data entry operator','டேட்டா என்ட்ரி|data entry'],['Computer operator','கம்ப்யூட்டர்|கணினி|computer operator'],['Telecaller','டெலிகாலர்|telecaller|tele caller'],['Beautician','பியூட்டிசியன்|beautician'],['Lab technician','லேப்|lab technician'],['Pharmacist','பார்மசிஸ்ட்|pharmacist'],['Cleaner','கிளீனர்|துப்புரவு|cleaner|housekeeping'],['Delivery staff','டெலிவரி|delivery'],['Office assistant','ஆபீஸ் பாய்|அலுவலக உதவியாளர்|office boy|office assistant'],['Packing staff','பேக்கிங்|packing'],['Mason','மேசன்|கொத்தனார்|mason'],['Painter','பெயிண்டர்|painter'],['Carpenter','தச்சர்|கார்பெண்டர்|carpenter'],['AC technician','ஏசி|a\\.?c\\.? technician'],['Machine operator','ஆபரேட்டர்|operator'],['Engineer','இன்ஜினியர்|பொறியாளர்|engineer'],['Marketing executive','மார்க்கெட்டிங்|marketing'],['Waiter','சப்ளையர்|வெயிட்டர்|waiter|supplier'],['Workers','பணியாளர்கள்|ஆட்கள்|workers|staff']];
+const WANT=/தேவை|வேலைக்கு|வேலைவாய்ப்பு|ஆட்கள்|பணியாளர்கள்|wanted|required|vacancy|vacancies|hiring|walk-?in/i;
+const TA={'Kanyakumari':'கன்னியாகுமரி|குமரி|நாகர்கோவில்|மார்த்தாண்டம்|தக்கலை|குளச்சல்|nagercoil|marthandam','Tirunelveli':'திருநெல்வேலி|நெல்லை|பாளையங்கோட்டை','Thoothukudi':'தூத்துக்குடி|tuticorin','Tenkasi':'தென்காசி','Madurai':'மதுரை','Chennai':'சென்னை','Coimbatore':'கோயம்புத்தூர்|கோவை','Tiruchirappalli':'திருச்சி|trichy','Salem':'சேலம்','Erode':'ஈரோடு','Tiruppur':'திருப்பூர்','Vellore':'வேலூர்','Thanjavur':'தஞ்சாவூர்|தஞ்சை','Dindigul':'திண்டுக்கல்','Virudhunagar':'விருதுநகர்|சிவகாசி|sivakasi','Ramanathapuram':'ராமநாதபுரம்','Sivaganga':'சிவகங்கை|காரைக்குடி|karaikudi','Pudukkottai':'புதுக்கோட்டை','Theni':'தேனி','Karur':'கரூர்','Namakkal':'நாமக்கல்','Cuddalore':'கடலூர்','Viluppuram':'விழுப்புரம்','Kancheepuram':'காஞ்சிபுரம்','Chengalpattu':'செங்கல்பட்டு|தாம்பரம்','Tiruvallur':'திருவள்ளூர்|ஆவடி','Krishnagiri':'கிருஷ்ணகிரி|ஓசூர்|hosur','Dharmapuri':'தர்மபுரி','Nagapattinam':'நாகப்பட்டினம்','Tiruvarur':'திருவாரூர்','Nilgiris':'நீலகிரி|ஊட்டி|ooty','Tiruvannamalai':'திருவண்ணாமலை','Ariyalur':'அரியலூர்','Perambalur':'பெரம்பலூர்','Kallakurichi':'கள்ளக்குறிச்சி','Ranipet':'ராணிப்பேட்டை','Tirupathur':'திருப்பத்தூர்','Mayiladuthurai':'மயிலாடுதுறை'};
+/* Tamil words take endings (நாகர்கோவிலில்), so a final consonant may carry any vowel sign */
+const ta=p=>p.replace(/([\u0B95-\u0BB9])\u0BCD(?=\||$)/g,'$1[\u0BBE-\u0BCD]');
+const PHONE=/(?:\+?91[\s-]*)?([6-9](?:[\s-]?\d){9})(?!\d)/g;
+const phones=t=>[...new Set([...t.matchAll(PHONE)].map(m=>m[1].replace(/\D/g,'')))];
+function districtOf(t,D){for(const[d,p]of Object.entries(TA))if(new RegExp(ta(p),'i').test(t))return['Tamil Nadu',d];for(const[s,l]of Object.entries(D))for(const d of l)if(d.length>4&&new RegExp('\\b'+d.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(t))return[s,d];return['','']}
+const jobOf=t=>{const l=JOBS.filter(([,p])=>new RegExp('(?:^|[^\\p{L}\\p{M}])(?:'+ta(p)+')','iu').test(t)).map(x=>x[0]);if(l.includes('Heavy vehicle driver'))l.splice(l.indexOf('Driver'),1);return l.filter(x=>x!='Workers').slice(0,3).join(', ')||l[0]||''};
+/* split the page text into ads: blank lines, then after each phone number */
+function ads(text){const blocks=text.replace(/\r/g,'').split(/\n\s*\n/).map(b=>b.trim()).filter(Boolean),out=[];
+for(const b of blocks){let cur=[];for(const line of b.split('\n')){cur.push(line);if(phones(line).length){out.push(cur.join('\n'));cur=[]}}if(cur.length){const rest=cur.join('\n');if(out.length&&!phones(rest).length&&rest.length<60)out[out.length-1]+='\n'+rest;else out.push(rest)}}
+return out.filter(a=>phones(a).length&&(WANT.test(a)||jobOf(a)))}
+function firm(a){const m=a.match(/(?:^|\n)\s*([A-Z][A-Za-z.&' ]{2,40}(?:Ltd|Limited|Pvt|Hospital|School|College|Stores?|Textiles?|Hotel|Traders|Agencies|Industries|Motors|Bakery|Jewell?ers|Builders|Clinic|Centre|Center)\.?)/);return m?m[1].trim():''}
+let D={};fetch('districts.json').then(r=>r.json()).then(d=>{for(const[s,v]of Object.entries(d))D[s]=v.split(',').map(x=>x.split('=')[0].trim()).filter(Boolean)}).catch(()=>{});
+function show(text){const l=ads(text);$('#out').hidden=false;$('#found').textContent=l.length?`${l.length} job ${l.length==1?'ad':'ads'} found`:'No job ads found';
+if(!l.length){$('#ads').innerHTML='<p style="margin-top:10px">Try a closer, sharper photo of one column. Each ad needs a phone number to be found.</p>';return}
+$('#ads').innerHTML=l.map((a,i)=>{const[s,d]=districtOf(a,D),p=phones(a);return`<div class="ad" data-i="${i}"><div class="raw">${esc(a)}</div>
+<label>Job title<input data-f="Job title" value="${esc(jobOf(a))}"></label><label>Business name<input data-f="Business name" value="${esc(firm(a))}" placeholder="Write it from the ad"></label>
+<div class="two"><label>District<input data-f="District" value="${esc(d)}" placeholder="Not found"></label><label>Phone<input data-f="Phone" inputmode="tel" value="${esc(p[0]||'')}"></label></div>
+<input type="hidden" data-f="State" value="${esc(s)}"><button class="go" type="button" data-use="${i}">Check and post</button></div>`}).join('')}
+$('#ads').addEventListener('click',e=>{const i=e.target.dataset.use;if(i==null)return;const box=e.target.closest('.ad'),q=new URLSearchParams();
+for(const x of box.querySelectorAll('[data-f]'))if(x.value.trim())q.set(x.dataset.f,x.value.trim());
+const d=q.get('District');if(d&&!q.get('State'))for(const[s,l]of Object.entries(D))if(l.includes(d)){q.set('State',s);break}
+q.set('Details','From a newspaper ad.');location.href='post.html?'+q})
+/* shrink very big photos so reading finishes on a phone */
+async function prepare(file){const img=await createImageBitmap(file),k=Math.min(1,2600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.4)';g.drawImage(img,0,0,c.width,c.height);return c}
+let busy=false;
+$('#file').onchange=async e=>{const f=e.target.files[0];if(!f||busy)return;busy=true;$('#err').hidden=true;$('#out').hidden=true;$('#work').hidden=false;$('#bar').value=0;
+try{if(!window.Tesseract)throw new Error('The reading tool did not load. Check your internet and reload.');$('#stage').textContent='Preparing the photo…';const pic=await prepare(f);
+const w=await Tesseract.createWorker(['tam','eng'],1,{logger:m=>{if(m.status=='recognizing text'){$('#stage').textContent='Reading the ads…';$('#bar').value=m.progress}else{$('#stage').textContent='Getting the reading tool ready (first time is slower)…'}}});
+const{data}=await w.recognize(pic);await w.terminate();$('#work').hidden=true;show(data.text)}
+catch(x){$('#work').hidden=true;$('#err').hidden=false;$('#err').textContent=x.message||'The photo could not be read. Try again.'}finally{busy=false;e.target.value=''}};
+window.__show=show;
+}</script></body></html>
