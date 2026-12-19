@@ -604,6 +604,8 @@ def district_site(job):
         return text
 
     def finish(page, text):
+        for name in telegram_links(text):
+            FOUND_TG.setdefault(name, [state, district])
         return page, list(district_notices("district/" + key, state, district, page, text))
 
     if known:
@@ -643,6 +645,59 @@ def court_site(job):
     if not word(re.escape(district), plain(text)[:20000]) and not word(re.escape(slug), text.lower()[:20000]):
         raise ValueError("this court site is for another district")
     return page, list(district_notices("court/" + key, state, district, page, text, f"{district} District Court"))
+
+
+FOUND_TG = {}  # Telegram channels linked from government pages this run: name -> [state, district]
+TG_LINK = re.compile(r"(?:https?:)?//(?:t\.me|telegram\.me)/(?:s/)?([A-Za-z][A-Za-z0-9_]{4,31})(?![A-Za-z0-9_/])")
+TG_JOB = re.compile(r"vacanc|recruit|job ?(?:fair|mela|camp|openings?)|walk-?in|hiring|wanted|required|apply|last date|posts?\b|வேலைவாய்ப்பு|காலிப்பணியிட|காலியிட|பணியிட|தேவை|முகாம்|நேர்காணல்", re.I)
+TG_NOT = re.compile(r"model (?:exam|test)|mock test|test series|class(?:es)? (?:schedule|on)|syllabus|study (?:material|circle)|answer key|hall ticket|admit card|result|coaching|batch|lecture|faculty|quiz|current affairs|google form.*mark|மாதிரி தேர்வு|பயிற்சி வகுப்பு|தேர்வு முடிவு|இலவச பயிற்சி", re.I)
+TG_MONEY = re.compile(r"registration fee|processing fee|deposit|advance payment|pay (?:rs|₹)|கட்டணம் செலுத்த|முன்பணம்", re.I)
+TG_DAYS = 21  # posts without a last date are shown this long
+
+
+def telegram_links(text):
+    return {m.group(1) for m in TG_LINK.finditer(text or "") if m.group(1).lower() not in ("share", "joinchat", "addstickers", "iv", "proxy", "socks", "telegram", "durov", "contact")}
+
+
+def telegram(ch):
+    """Job posts in a public Telegram channel, read from its public web page (t.me/s/name)."""
+    name, state, district = ch["name"], ch.get("state", ""), ch.get("district", "")
+    url = f"https://t.me/s/{name}"
+    if not allowed(url):
+        raise ValueError("the site does not allow tools on this page")
+    page = quick_get(url).decode("utf-8", "replace")
+    title = plain((re.search(r'<div class="tgme_channel_info_header_title"[^>]*>(.*?)</div>', page, re.S) or re.search(r"<title>(.*?)</title>", page, re.S) or [None, name])[1])[:80]
+    oldest = (NOW - timedelta(days=TG_DAYS)).date().isoformat()
+    for block in re.split(r'<div class="tgme_widget_message_wrap', page)[1:]:
+        post = re.search(r'data-post="([^"]+)"', block)
+        when = re.search(r'<time[^>]*datetime="(\d{4}-\d\d-\d\d)', block)
+        body = re.search(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', block, re.S)
+        if not post or not when or not body:
+            continue
+        text = plain(re.sub(r"<br\s*/?>", "\n", body.group(1)))
+        if len(text) < 25 or not TG_JOB.search(text) or TG_NOT.search(text) or TG_MONEY.search(text):
+            continue
+        last = ""
+        m = re.search(r"(?:last date|closing date|on or before|கடைசி (?:நாள்|தேதி))[^0-9]{0,25}(\d{1,2}[/.-]\d{1,2}[/.-]\d{4})", text, re.I)
+        if m:
+            last = iso(m.group(1))
+        elif re.search(r"job ?(?:fair|mela|camp)|walk-?in|interview|முகாம்|நேர்காணல்", text, re.I):  # an event: gone after its day
+            m = DATE.search(text)
+            last = iso(m.group(0)) if m else ""
+        date = when.group(1)
+        if last and last < NOW.date().isoformat() or not last and date < oldest:
+            continue
+        head = re.split(r"\n|(?<=[.!?])\s", text.strip(), 1)[0].strip(" *•-–📢🔥✅📌")[:150] or text[:150]
+        india, places = places_in(text, True)
+        national = re.search(r"\b(?:upsc|ssc|rrb|ibps|rbi|sbi|nabard|railways?|indian (?:army|navy|air force|bank|oil)|central government|all india|isro|drdo|lic|bsf|crpf|cisf|itbp|aiims)\b", text, re.I)
+        if not places and state and not national:
+            places = [[state, district]]
+        location = ", ".join(x for x in reversed(places[0]) if x) if places else "All India"
+        gov = bool(re.search(r"govt|government|tnpsc|upsc|ssc|rrb|ibps|rbi|bank|police|railway|அரசு|department|corporation|board|commission|district (?:collector|administration)|panchayat|ஊராட்சி", text, re.I))
+        job = notice("telegram/" + name, head, title, location, places, "https://t.me/" + post.group(1), date, last)
+        if not gov:
+            job.update(kind="Company", category=category(head))
+        yield job
 
 
 def notice_page(p):
@@ -805,6 +860,13 @@ def main():
         results += pool.map(board, always)
         results += pool.map(lambda f: read("rss/" + f["name"], rss, f), cfg.get("rss", []))
         results += pool.map(lambda p: read("notices/" + p["name"], notice_page, p), cfg.get("notice_pages", []))
+        known_tg = state.setdefault("telegram", {})  # channels found on government websites: name -> [state, district]
+        for name, where in FOUND_TG.items():
+            known_tg.setdefault(name, where)
+        channels = {c["name"]: c for c in cfg.get("telegram", [])}
+        for name, (st, d) in known_tg.items():
+            channels.setdefault(name, {"name": name, "state": st, "district": d})
+        results += pool.map(lambda ch: read("telegram/" + ch["name"], telegram, ch), list(channels.values())[:300])
         results.append(read("notices/listed", lambda items: listed_notices(items, districts), cfg.get("notices", [])))
         results += pool.map(lambda u: read("page/" + u, career_page, u), sorted({*cfg.get("career_pages", []), *state.get("pages", [])}))
         for i in range(0, len(turns), 60):

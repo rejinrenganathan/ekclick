@@ -146,5 +146,13 @@
   "skylinknet.zohorecruit.in": "Skylink",
   "popoventures.zohorecruit.in": "Popo Ventures",
   "exalansandhunar-exalansandhunar.zohorecruit.in": "Exalans and Hunar"
- }
+ },
+ "telegram": [
+  {
+   "name": "DEONGLTNPSC",
+   "state": "Tamil Nadu",
+   "district": "Kanyakumari",
+   "about": "District Employment and Career Guidance Centre, Nagercoil (official)"
+  }
+ ]
 }

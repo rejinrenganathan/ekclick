@@ -40,7 +40,7 @@ dl{background:var(--zone);border-radius:8px;padding:10px 12px;margin:10px 0 6px;
 <div id="list"></div><button id="more" style="width:100%;margin-top:16px" hidden>Show more jobs</button>
 <section id="local" hidden><h2 id="ohead"></h2><p class="mute" id="onote"></p><div id="olist"></div><a class="hire" id="hire" href="post.html">Hiring? Post a job free</a><button type="button" id="omore" style="width:100%;margin-top:12px">Show more employers</button><p class="mute" style="margin-top:8px">Business locations © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p></section>
 <div style="margin-top:24px"><details><summary>Official job sites</summary><ul>
-<li><a target="_blank" rel="noopener" href="https://www.tnprivatejobs.tn.gov.in/Home/jobs">Tamil Nadu Private Job Portal</a>: private local jobs, run by the state government</li>
+<li>Only live jobs are shown. Jobs are removed after their last date or when the employer takes them down; the list is renewed twice a day.</li><li><a target="_blank" rel="noopener" href="https://www.tnprivatejobs.tn.gov.in/Home/jobs">Tamil Nadu Private Job Portal</a>: private local jobs, run by the state government</li>
 <li><a target="_blank" rel="noopener" href="https://ncs.gov.in/job-listing">National Career Service</a>: government and private jobs, by the Labour Ministry</li>
 <li><a target="_blank" rel="noopener" href="https://upsc.gov.in/advertisements/">UPSC</a>: central government posts</li>
 <li><a target="_blank" rel="noopener" href="https://tnpsc.gov.in/">TNPSC</a>: Tamil Nadu state posts</li>
@@ -156,7 +156,7 @@ addEventListener('hashchange',()=>{if(D){startPlace();redraw()}});
 
 /* the list made twice a day */
 async function daily(){const[r,t]=await Promise.all([fetch('jobs.json',{cache:'no-cache'}),fetch('towns.json').then(x=>x.ok?x.json():{}).catch(()=>({}))]);if(!r.ok)throw 0;TW=Object.fromEntries(Object.entries(t).filter(x=>x[0][0]!='_'));return r.json()}
-function show(d){const first=!D;D=d;J=[...POSTS,...d.jobs];makePlaces();if(first)startPlace();$('#when').textContent=`${J.length.toLocaleString('en-IN')} jobs, updated ${new Date(d.updated).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}`;
+function show(d){const first=!D;D=d;J=[...POSTS,...d.jobs];makePlaces();if(first)startPlace();$('#when').textContent=`${J.length.toLocaleString('en-IN')} live jobs, updated ${new Date(d.updated).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}`;
 $('#src').innerHTML=`<li>${d.boards_checked} company job boards, ${d.districts_known||0} district government websites and ${d.courts_known||0} district court websites are read every day.</li>`+d.sources.slice(0,400).map(s=>`<li>${esc(s.name)}: ${s.ok?s.count+' jobs':'failed ('+esc(s.error)+')'}</li>`).join('');draw()}
 
 /* Refresh button: reads the companies' own feeds from this phone */
@@ -172,6 +172,9 @@ const r=await fetch(R.url(encodeURIComponent(name.slice(i+1))),{signal:c.signal}
 for(const x of R.list(await r.json())){const id=name+':'+x.id,o=old.get(id);if(o){out.push(o);continue}const w=where(x.location,x.known);if(!w.india||!/^https:\/\//.test(x.url||''))continue;const title=String(x.title).trim(),k=title.toLowerCase()+'|'+x.location.toLowerCase();if(seen.has(k)||[...old.values()].some(j=>(j.title+'|'+j.location).toLowerCase()==k))continue;seen.add(k);
 out.push({id,source:name,kind:'Company',title,company:x.company||co,location:x.location,places:w.places,category:(D.categories.find(c=>has(c[1],title))||['Other'])[0],mode:x.mode||(has('remote',x.location+' '+title)?'Remote':''),years:null,pay:x.pay||'',date:x.date,url:x.url,fresh:true})}return out}
 let stop=null;
+/* the list is renewed twice a day (about 6:45 am and 6:45 pm): an open page picks up the new list by itself */
+async function check(){if(stop||!D||document.hidden)return;try{const d=await daily();if(d.updated==D.updated)return;const had=new Set(J.map(j=>j.id)),now=new Set(d.jobs.map(j=>j.id)),added=d.jobs.filter(j=>!had.has(j.id)).length,gone=J.filter(j=>j.source!='post'&&!now.has(j.id)).length;d.jobs.forEach(j=>{if(!had.has(j.id))j.fresh=true});show(d);loadPosts();$('#msg').textContent=`List updated: ${added} new ${added==1?'job':'jobs'} added, ${gone} closed ${gone==1?'job':'jobs'} removed.`}catch{}}
+setInterval(check,15*60e3);document.addEventListener('visibilitychange',check);
 $('#refresh').onclick=async()=>{const b=$('#refresh'),m=$('#msg');if(stop){stop.abort();return}stop=new AbortController();const sig=stop.signal;b.textContent='Stop';m.textContent='Checking…';
 try{const d=await daily();if(d.updated!=D?.updated)show(d)}catch{}
 if(!D){m.textContent='The job list could not be loaded. Reload the page.';b.textContent='Refresh jobs';stop=null;return}

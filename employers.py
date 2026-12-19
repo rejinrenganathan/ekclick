@@ -188,7 +188,7 @@ def visit(host, extra=()):
             error = e
     if home is None:
         raise error
-    out, links = {"boards": sorted(c.boards_in(home))}, []
+    out, links = {"boards": sorted(c.boards_in(home)), "tg": sorted(c.telegram_links(home))[:3]}, []
     title = re.search(r"<title[^>]*>(.*?)</title>", home, re.S | re.I)
     if title:
         out["title"] = re.split(r"\s+[|\-–—:]\s+", c.plain(title.group(1)))[0].strip()[:90]
@@ -217,7 +217,7 @@ def visit(host, extra=()):
         roles = [r for r in roles if not any(r != o and r in o for o in roles)]
         out.update(page=link, open=bool(OPEN.search(text)) and not CLOSED.search(text), roles=roles[:8] if len(roles) < 16 else [], data="JobPosting" in page)
         break
-    return out if out.get("page") or out["boards"] else {}
+    return out if out.get("page") or out["boards"] or out["tg"] else {}
 
 
 def main():
@@ -260,7 +260,7 @@ def main():
         v = sites[host]
         try:
             got = visit(host, wdc.get(host.removeprefix("www."), {}).get("u", [])[:1] if v.get("wdc") else ())
-            for k in ("page", "open", "roles", "data", "boards", "fails"):
+            for k in ("page", "open", "roles", "data", "boards", "fails", "tg"):
                 v.pop(k, None)
             title = got.pop("title", "")
             if v.get("wdc"):
@@ -287,6 +287,10 @@ def main():
     for v in sites.values():
         for b in v.get("boards", []):
             shared["boards"].setdefault(b, ["", 0])
+    tg = shared.setdefault("telegram", {})  # channels linked from employers' websites, read by collector.py
+    for v in sites.values():
+        for name in v.get("tg", []):
+            tg.setdefault(name, [v["s"], (v.get("places") or [""])[0]])
     shared["pages"] = sorted(v["page"] for v in sites.values() if v.get("data") and v["page"].startswith("https://"))[:600]
     c.save("boards.json", json.dumps(shared, separators=(",", ":")).replace('],"', '],\n"'))
     c.save("employers_state.json", json.dumps(state, ensure_ascii=False, separators=(",", ":")).replace('},"', '},\n"'))
