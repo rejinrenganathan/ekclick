@@ -39,6 +39,7 @@ function ads(text){const blocks=text.replace(/\r/g,'').split(/\n\s*\n/).map(b=>b
 for(const b of blocks){let cur=[];for(const line of b.split('\n')){cur.push(line);if(phones(line).length){out.push(cur.join('\n'));cur=[]}}if(cur.length){const rest=cur.join('\n');if(out.length&&!phones(rest).length&&rest.length<60)out[out.length-1]+='\n'+rest;else out.push(rest)}}
 return out.filter(a=>phones(a).length&&(WANT.test(a)||jobOf(a)))}
 function firm(a){const m=a.match(/(?:^|\n)\s*([A-Z][A-Za-z.&' ]{2,40}(?:Ltd|Limited|Pvt|Hospital|School|College|Stores?|Textiles?|Hotel|Traders|Agencies|Industries|Motors|Bakery|Jewell?ers|Builders|Clinic|Centre|Center)\.?)/);return m?m[1].trim():''}
+fetch('towns.json').then(r=>r.json()).then(t=>{for(const[st,ds]of Object.entries(t))if(st[0]!='_')for(const[d,v]of Object.entries(ds)){const l=[...(v.ta||[]),...(v.en||[])].filter(x=>x.length>3).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,''));if(l.length)TA[d]=[TA[d],...l].filter(Boolean).join('|')}}).catch(()=>{});
 let D={};fetch('districts.json').then(r=>r.json()).then(d=>{for(const[s,v]of Object.entries(d))D[s]=v.split(',').map(x=>x.split('=')[0].trim()).filter(Boolean)}).catch(()=>{});
 function show(text){const l=ads(text);$('#out').hidden=false;$('#found').textContent=l.length?`${l.length} job ${l.length==1?'ad':'ads'} found`:'No job ads found';
 if(!l.length){$('#ads').innerHTML='<p style="margin-top:10px">Try a closer, sharper photo of one column. Each ad needs a phone number to be found.</p>';return}

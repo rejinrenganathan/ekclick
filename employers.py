@@ -14,6 +14,7 @@ from datetime import timedelta
 
 import collector as c
 
+FIRST = {"Kanyakumari"}  # districts whose websites are visited before all others
 MINUTES = float(os.environ.get("EK_EMPLOYER_MINUTES", 14))
 CODES = {"Tamil Nadu": "TN", "Kerala": "KL", "Puducherry": "PY", "Karnataka": "KA", "Andhra Pradesh": "AP", "Telangana": "TG", "Maharashtra": "MH", "Delhi": "DL", "Gujarat": "GJ", "Haryana": "HR", "Punjab": "PB",
          "Uttar Pradesh": "UP", "West Bengal": "WB", "Rajasthan": "RJ", "Madhya Pradesh": "MP", "Odisha": "OD", "Goa": "GA", "Bihar": "BR", "Jharkhand": "JH", "Chhattisgarh": "CG", "Uttarakhand": "UK", "Himachal Pradesh": "HP",
@@ -235,17 +236,23 @@ def main():
             print(f"Map: {len(found)} employers with a website in the {z} part of India")
         except Exception as e:
             print(f"The {z} map could not be read this time: {type(e).__name__} {e}"[:300])
-    wdc = c.load("wdc_hosts.json", {}).get("hosts", {})  # employers' websites with job data, from Web Data Commons
-    added = 0
+    data = c.load("wdc_hosts.json", {})
+    wdc = data.get("hosts", {})  # employers' websites with job data, from Web Data Commons
+    added = firms = 0
     for host, v in wdc.items():
         if v["s"] in CODES and not SKIP_SITE.search(host) and host not in sites and "www." + host not in sites:
-            sites[host] = {"name": host.split(".")[0].replace("-", " ").title()[:90], "kind": "Company", "places": v["d"], "s": v["s"], "wdc": 1}
+            sites[host] = {"name": firm_name(host), "kind": "Company", "places": v["d"], "s": v["s"], "wdc": 1}
             added += 1
-    if added:
-        print(f"Web Data Commons: {added} new employer websites with job data")
+    for host, v in data.get("firms", {}).items():  # local businesses of every kind with a website, by district
+        if v["s"] in CODES and not SKIP_SITE.search(host) and host not in sites and "www." + host not in sites:
+            sites[host] = {"name": firm_name(host), "kind": v["k"], "places": v["d"], "s": v["s"], "wdc": 1}
+            firms += 1
+    if added or firms:
+        print(f"Web Data Commons: {added} new employer websites with job data, {firms} new local businesses")
     order = list(CODES)
     wait = lambda v: 7 if v.get("page") else 45
-    todo = sorted((h for h, v in sites.items() if v.get("day", "") <= days(wait(v)) or not v.get("day")), key=lambda h: (bool(sites[h].get("day")), order.index(sites[h]["s"]), sites[h].get("day", "")))
+    first = lambda v: not set(v.get("places", [])) & FIRST
+    todo = sorted((h for h, v in sites.items() if v.get("day", "") <= days(wait(v)) or not v.get("day")), key=lambda h: (bool(sites[h].get("day")), first(sites[h]), order.index(sites[h]["s"]), sites[h].get("day", "")))
 
     def one(host):
         if time.time() > began + MINUTES * 60:

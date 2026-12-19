@@ -111,6 +111,25 @@ try:
 except OSError:
     DISTRICTS = {}
 STATES = sorted({s for _, s in CITIES.values()} | set(DISTRICTS) | {"Himachal Pradesh", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Sikkim", "Tripura", "Arunachal Pradesh", "Ladakh"})
+# towns and main areas of a district (towns.json): matched when the post also says India, the state or the district
+TOWNS = {}
+try:
+    with open(os.path.join(HERE, "towns.json"), encoding="utf-8") as _f:
+        for _st, _ds in json.load(_f).items():
+            for _d, _v in (_ds.items() if isinstance(_ds, dict) else []):
+                for _n in _v.get("en", []) + [x.lower() for x in _v.get("show", [])]:
+                    TOWNS.setdefault(_n.lower(), set()).add((_d, _st))
+    TOWNS = {n: next(iter(v)) for n, v in TOWNS.items() if len(v) == 1}  # a name in two districts tells us nothing
+except OSError:
+    pass
+
+
+def towns_in(loc):
+    words = re.findall(r"[a-z]+", loc.lower())
+    grams = {" ".join(words[i:i + k]) for k in (1, 2, 3) for i in range(len(words) - k + 1)}
+    return [TOWNS[g] for g in grams if g in TOWNS]
+
+
 _count = {}
 for _st, _l in DISTRICTS.items():
     for _d in _l:
@@ -191,6 +210,9 @@ def places_in(location, known_india=False):
                 continue
             if [state, district] not in found:
                 found.append([state, district])
+    for district, state in towns_in(loc):
+        if (india or word(re.escape(state), loc) or word(re.escape(district), loc) or word("tamilnadu|tn", loc)) and [state, district] not in found:
+            found.append([state, district])
     for state in STATES:
         if word(re.escape(state), loc) and (india or state != "Delhi") and not any(p[0] == state for p in found):
             named = [d for d in DISTRICTS.get(state, []) if word(re.escape(d), loc)]  # such as "Sonipat, Haryana"

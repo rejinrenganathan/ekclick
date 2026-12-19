@@ -55,8 +55,8 @@ def get(url, timeout=60):
         return r.read().decode("utf-8", "replace")
 
 
-def files():
-    """The JobPosting download files of the newest release that has them."""
+def files(cls="JobPosting"):
+    """The download files of one schema.org class, from the newest release that has them."""
     for rel in RELEASES:
         try:
             page = get(STATS.format(rel))
@@ -64,7 +64,7 @@ def files():
             print(f"  {rel}: {type(e).__name__}")
             continue
         links = [urllib.parse.urljoin(STATS.format(rel), h) for h in re.findall(r"""href=["']([^"']+)["']""", page)]
-        mine = [u for u in links if re.search(r"JobPosting", u) and not re.search(r"sample|lookup|stats|\.csv", u, re.I)]
+        mine = [u for u in links if re.search(r"/classspecific/" + cls + r"(?:/|$|\.)", u) and not re.search(r"sample|lookup|stats|\.csv", u, re.I)]
         out = []
         for u in mine:
             if u.endswith(".gz"):
@@ -79,7 +79,7 @@ def files():
             out += [urllib.parse.urljoin(u, h) for h in re.findall(r"""href=["']([^"'?]+\.gz)["']""", body)]
             out += [x.strip() for x in body.splitlines() if x.strip().startswith("http") and x.strip().endswith(".gz")]
         out = sorted(set(out))
-        print(f"  {rel}: {len(out)} JobPosting files, such as {out[:2]}")
+        print(f"  {rel}: {len(out)} {cls} files, such as {out[:2]}")
         if out:
             return rel, out
     return "", []
@@ -106,6 +106,8 @@ for st, ds in c.DISTRICTS.items():
         NAMES.setdefault(d.lower(), (st, d))
 for city, (d, st) in c.CITIES.items():
     NAMES.setdefault(city.lower(), (st, d))
+for town, (d, st) in c.TOWNS.items():
+    NAMES.setdefault(town, (st, d))
 STATE_NAMES = {s.lower(): s for s in c.STATES}
 STATE_NAMES.update({"tn": "Tamil Nadu", "tamilnadu": "Tamil Nadu", "kerela": "Kerala", "orissa": "Odisha", "pondicherry": "Puducherry", "new delhi": "Delhi", "nct of delhi": "Delhi", "bengaluru": "Karnataka", "bangalore": "Karnataka", "ka": "Karnataka", "mh": "Maharashtra", "up": "Uttar Pradesh", "ap": "Andhra Pradesh", "ts": "Telangana", "tg": "Telangana"})
 
@@ -184,31 +186,44 @@ def read_file(url):
     return hosts
 
 
-def main():
-    began = time.time()
-    rel, todo = files()
+# businesses of every kind, to find local employers by town and district: class -> what to call them
+BUSINESSES = {"Hospital": "Hospital or clinic", "School": "School", "EducationalOrganization": "College", "Restaurant": "Hotel or restaurant", "Hotel": "Hotel or restaurant", "LocalBusiness": "Business"}
+DIRECTORY = re.compile(r"directory|listing|yellow|pages|business(?:list|finder)|find|near ?me|local|city|guide|reviews?|top ?10|best|compare|deals|booking|trip|travel|zomato|swiggy|practo|lybrate|credihealth|justdial|sulekha|indiamart|tradeindia|exportersindia|magicbricks|99acres|housing|nobroker|oyo|goibibo|makemytrip|cleartrip|yatra|agoda|airbnb|expedia|hotels?\.com|shiksha|collegedunia|careers360|getmyuni|edustoke|uniapply|schoolmykids|yellowslate", re.I)
+
+
+def gather(cls, began):
+    """Hosts in India for one class: {host: [pages, Counter of places, sample pages]}, or None if it failed."""
+    rel, todo = files(cls)
     if not todo:
-        print("No JobPosting files found; keeping the old list.")
-        return
+        return rel, None
     if os.environ.get("EK_WDC_FILES"):
         todo = todo[: int(os.environ["EK_WDC_FILES"])]
+    FAILED.clear()
     hosts = {}
-    with ThreadPoolExecutor(1) as pool:
-        for i, got in enumerate(pool.map(read_file, todo), 1):
-            for h, (n, places, pages) in got.items():
-                a = hosts.setdefault(h, [0, collections.Counter(), []])
-                a[0] += n
-                a[1].update(places)
-                a[2] = (a[2] + pages)[:3]
-            print(f"  read {i} of {len(todo)} files, {len(hosts)} websites with jobs in India, {time.time() - began:.0f}s")
-    print(f"Lines with an address: {LOOK['lines']}, understood: {LOOK['parsed']}. Countries: {LOOK['countries'].most_common(25)}")
-    for x in LOOK["samples"]:
-        print("  sample:", x.strip())
-    if len(set(FAILED)) > len(todo) // 2 or not hosts:
-        print(f"{len(set(FAILED))} of {len(todo)} files could not be downloaded, or no jobs in India were found; keeping the old list.")
-        return 1
+    for i, url in enumerate(todo, 1):  # one file at a time: the server refuses many downloads at once
+        for h, (n, places, pages) in read_file(url).items():
+            a = hosts.setdefault(h, [0, collections.Counter(), []])
+            a[0] += n
+            a[1].update(places)
+            a[2] = (a[2] + pages)[:3]
+        if i % 10 == 0 or i == len(todo):
+            print(f"  {cls}: read {i} of {len(todo)} files, {len(hosts)} websites in India, {time.time() - began:.0f}s")
+    if len(set(FAILED)) > len(todo) // 2:
+        print(f"  {cls}: {len(set(FAILED))} of {len(todo)} files could not be downloaded")
+        return rel, None
+    return rel, hosts
+
+
+def main():
+    began = time.time()
+    try:
+        old = json.load(open(os.path.join(c.HERE, "wdc_hosts.json")))
+    except Exception:
+        old = {}
+    rel, hosts = gather("JobPosting", began)
+    print(f"Lines with an address: {LOOK['lines']}, understood: {LOOK['parsed']}. Countries: {LOOK['countries'].most_common(12)}")
     out, portals = {}, 0
-    for h, (n, places, pages) in hosts.items():
+    for h, (n, places, pages) in (hosts or {}).items():
         districts = {p for p in places if p[1]}
         if portal(h) or len(districts) > 40 or n > 3000:
             portals += 1
@@ -218,10 +233,35 @@ def main():
             continue
         ds = [d for (s, d), _ in places.most_common() if s == st and d][:8]
         out[h] = {"s": st, "d": ds, "n": n, "u": pages}
-    json.dump({"release": rel, "made": c.NOW.date().isoformat(), "hosts": dict(sorted(out.items()))},
+    if hosts:
+        print(f"Web Data Commons {rel}: {len(out)} employer websites with jobs in India (left out {portals} job portals). {sum(bool(v['d']) for v in out.values())} have a district.")
+    else:
+        out = old.get("hosts", {})
+        print("Job websites: keeping the old list.")
+    firms, done = {}, []
+    for cls, kind in BUSINESSES.items():
+        _, got = gather(cls, began)
+        if got is None:
+            continue
+        done.append(cls)
+        for h, (n, places, pages) in got.items():
+            districts = {p for p in places if p[1]}
+            if not districts or len(districts) > 3 or portal(h) or DIRECTORY.search(h) or h in out:
+                continue  # one business is in one or a few districts; more means a directory or a chain's store finder
+            (st, d), _ = max(((p, k) for p, k in places.items() if p[1]), key=lambda x: x[1])
+            if st in c.DISTRICTS and (h not in firms or kind != "Business"):
+                firms[h] = {"s": st, "d": [x for (s, x) in districts if s == st][:3], "k": kind}
+    if not done:
+        firms = old.get("firms", {})
+        print("Businesses: keeping the old list.")
+    if not out and not firms:
+        print("Nothing found; keeping the old file.")
+        return 1
+    json.dump({"release": rel, "made": c.NOW.date().isoformat(), "hosts": dict(sorted(out.items())), "firms": dict(sorted(firms.items()))},
               open(os.path.join(c.HERE, "wdc_hosts.json"), "w"), ensure_ascii=False, separators=(",", ":"))
-    by_state = collections.Counter(v["s"] for v in out.values())
-    print(f"Web Data Commons {rel}: {len(out)} employer websites with jobs in India (left out {portals} job portals). {sum(bool(v['d']) for v in out.values())} have a district. Top: {by_state.most_common(8)}")
+    by = collections.Counter(v["s"] for v in firms.values())
+    kk = sum("Kanyakumari" in v["d"] for v in firms.values())
+    print(f"Businesses with a website in one district: {len(firms)} ({', '.join(done)}). Kanyakumari: {kk}. Top states: {by.most_common(8)}. {time.time() - began:.0f}s")
 
 
 if __name__ == "__main__":
