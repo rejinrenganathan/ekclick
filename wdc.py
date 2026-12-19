@@ -53,6 +53,8 @@ def files():
             if u.endswith(".gz"):
                 out.append(u)
                 continue
+            if not re.search(r"\.(?:txt|list|html?)$", u) and not u.endswith("/"):
+                u += "/"  # a folder: its file names are relative to it
             try:  # a folder or a list of files
                 body = get(u)
             except Exception:
