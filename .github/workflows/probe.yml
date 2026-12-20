@@ -6,16 +6,13 @@ jobs:
     steps:
       - run: |
           python3 - <<'P'
-          import re,json,html,urllib.request
+          import re,json,html,urllib.request,time
           def page(u):
               s=urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"EkClickJobCollector/1.0"}),timeout=30).read().decode()
-              m=re.search(r'data-page="([^"]+)"',s); return json.loads(html.unescape(m.group(1)))
-          d=page("https://technopark.in/job-details/34961")
-          print(list(d['props'].keys()))
-          for k,v in d['props'].items():
-              if k not in('notification','errors','auth'): print(k, json.dumps(v,ensure_ascii=False)[:1500])
-          L=page("https://technopark.in/job-search")
-          print('LIST', list(L['props'].keys()))
-          for k,v in L['props'].items():
-              if k not in('notification','errors','auth'): print(k, json.dumps(v,ensure_ascii=False)[:2500])
+              m=re.search(r'data-page="([^"]+)"',s); return json.loads(html.unescape(m.group(1)))['props']
+          for i in (34961,34957,34500):
+              try:
+                  j=page(f"https://technopark.in/job-details/{i}")['jobListing']
+                  print(i,{k:(v if not isinstance(v,str) or len(v)<120 else v[:120]) for k,v in j.items() if k!='job_description'})
+              except Exception as e: print(i,e)
           P
