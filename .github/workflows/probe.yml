@@ -5,15 +5,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -sL -A "EkClickJobCollector/1.0" "https://technopark.in/job-details/34961" -o p.html; wc -c p.html
           python3 - <<'P'
-          import re
-          s=open('p.html',encoding='utf-8',errors='replace').read()
-          print('NEXT_DATA' , '__NEXT_DATA__' in s, 'self.__next_f' in s, 'Charter' in s)
-          i=s.find('Charter Sales'); print(repr(s[max(0,i-1500):i+3500]))
-          for m in re.finditer(r'(?i)clos|posted|walk-in|experience|email', s): pass
-          print([m.start() for m in re.finditer(r'Closing|Closes|Last Date', s)][:10])
-          j=s.find('Closing'); print(repr(s[j-800:j+800]))
-          print(re.findall(r'https?://[^"\'\s]*api[^"\'\s]*', s)[:20])
+          import re,json,html,urllib.request
+          def page(u):
+              s=urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"EkClickJobCollector/1.0"}),timeout=30).read().decode()
+              m=re.search(r'data-page="([^"]+)"',s); return json.loads(html.unescape(m.group(1)))
+          d=page("https://technopark.in/job-details/34961")
+          print(list(d['props'].keys()))
+          for k,v in d['props'].items():
+              if k not in('notification','errors','auth'): print(k, json.dumps(v,ensure_ascii=False)[:1500])
+          L=page("https://technopark.in/job-search")
+          print('LIST', list(L['props'].keys()))
+          for k,v in L['props'].items():
+              if k not in('notification','errors','auth'): print(k, json.dumps(v,ensure_ascii=False)[:2500])
           P
-          curl -sL -o /dev/null -w "%{http_code}\n" "https://technopark.in/job-details/34962"; curl -sL "https://technopark.in/job-details/99999999" | head -c 300
