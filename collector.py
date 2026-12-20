@@ -702,6 +702,72 @@ def telegram(ch):
         yield job
 
 
+TECHNOPARK = "https://technopark.in/job-details/{}"
+TP_START = 34961  # a known job number, Dec 2026; later runs start from the highest number seen
+
+
+def technopark_job(n):
+    """One job of Technopark (Thiruvananthapuram), from the data its page carries; None if it is gone."""
+    try:
+        page = quick_get(TECHNOPARK.format(n)).decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+    m = re.search(r'data-page="([^"]+)"', page)
+    j = json.loads(html.unescape(m.group(1)))["props"].get("jobListing") if m else None
+    if not j or j.get("status") != "APPROVED" or j.get("deleted_at"):
+        return None
+    return j
+
+
+def technopark(state):
+    """Jobs posted by companies in Technopark, the government IT park in Thiruvananthapuram (and its Kollam campus).
+    Job numbers go up by one; a closed job's page is gone. Each run checks the jobs still open, then new numbers."""
+    st = state.setdefault("technopark", {"max": TP_START, "open": [], "scanned": False})
+    today = NOW.date().isoformat()
+    todo = set(st["open"])
+    if not st.get("scanned"):  # first run: look back about two months
+        todo |= set(range(st["max"] - 1500, st["max"] + 1))
+    found = {}
+    with ThreadPoolExecutor(6) as pool:
+        for n, j in zip(sorted(todo), pool.map(lambda n: technopark_job(n), sorted(todo))):
+            if j:
+                found[n] = j
+        n, misses = st["max"] + 1, 0
+        while misses < 40 and n < st["max"] + 3000:  # new numbers, in blocks of 20
+            block = list(range(n, n + 20))
+            for k, j in zip(block, pool.map(lambda k: technopark_job(k), block)):
+                if j:
+                    found[k], misses = j, 0
+                else:
+                    misses += 1
+            n += 20
+    st["scanned"] = True
+    st["max"] = max([st["max"], *found])
+    st["open"] = sorted(k for k, j in found.items() if (j.get("closing_date") or "9") >= today)
+    for k in st["open"]:
+        j = found[k]
+        c = j.get("company") or {}
+        where = "Kollam" if re.search(r"kollam", c.get("address") or "", re.I) else "Thiruvananthapuram"
+        text = " ".join(plain(j.get(x) or "") for x in ("job_description", "preferred_skills"))
+        job = make("technopark", k, j["job_title"], c.get("company") or "Technopark company", f"Technopark, {where}, Kerala", TECHNOPARK.format(k),
+                   j.get("posted_date") or "", text, mode="On site", known_india=True)
+        job["places"] = [["Kerala", where]]
+        job["last"] = j.get("closing_date") or ""
+        if j.get("is_walk_in"):
+            job["note"] = "Walk-in " + (j.get("walk_in_start_date") or "") + (", " + j["walk_in_start_time"][:5] if j.get("walk_in_start_time") else "") + ". " + plain(j.get("walk_in_address_content") or "")[:200]
+            job["title"] = "Walk-in: " + job["title"]
+        how = []
+        if j.get("contact_email"):
+            how.append("email " + j["contact_email"])
+        if c.get("website"):
+            how.append("company site " + c["website"])
+        if how:
+            job["note"] = (job.get("note", "") + " Apply by " + " or ".join(how) + ".").strip()
+        yield job
+
+
 def notice_page(p):
     """A government page with a table of vacancies, described in companies.json."""
     if not allowed(p["url"]):
@@ -869,6 +935,7 @@ def main():
         for name, (st, d) in known_tg.items():
             channels.setdefault(name, {"name": name, "state": st, "district": d})
         results += pool.map(lambda ch: read("telegram/" + ch["name"], telegram, ch), list(channels.values())[:300])
+        results.append(read("technopark", technopark, state))
         results.append(read("notices/listed", lambda items: listed_notices(items, districts), cfg.get("notices", [])))
         results += pool.map(lambda u: read("page/" + u, career_page, u), sorted({*cfg.get("career_pages", []), *state.get("pages", [])}))
         for i in range(0, len(turns), 60):

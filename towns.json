@@ -1,5 +1,5 @@
 {
- "_about": "Towns and main areas of each district. Jobs that name a town are put in its district. 'show' are offered in the place box; 'en' and 'ta' are also matched.",
+ "_about": "Towns and main areas of each district. Jobs that name a town are put in its district. 'show' are offered in the place box; 'en' and 'ta' are also matched. 'near' lists nearby districts whose jobs are shown after the district's own, for people who commute.",
  "Tamil Nadu": {
   "Kanyakumari": {
    "show": [
@@ -153,6 +153,18 @@
     "ஆசாரிப்பள்ளம்",
     "மண்டைக்காடு",
     "கடியப்பட்டணம்"
+   ],
+   "near": [
+    [
+     "Kerala",
+     "Thiruvananthapuram",
+     "1 hour from Marthandam"
+    ],
+    [
+     "Tamil Nadu",
+     "Tirunelveli",
+     "1½ hours from Nagercoil"
+    ]
    ]
   }
  }
