@@ -384,30 +384,6 @@
 ]
 }
 },
-"https://cdn.s3waas.gov.in/s3c203d8a151612acf12457e4d67635a95/uploads/2026/12/17975808118900.pdf": {
-"v": 2,
-"d": {
-"pay": "₹35,000 a month",
-"age": "Up to 40",
-"study": [
-"Degree",
-"Master's degree"
-],
-"term": "Contract or temporary",
-"subjects": "social work"
-}
-},
-"https://cdn.s3waas.gov.in/s3c203d8a151612acf12457e4d67635a95/uploads/2026/12/17975906974114.pdf": {
-"v": 2,
-"d": {
-"pay": "₹12,000 a month",
-"age": "Up to 40",
-"study": [
-"10th pass"
-],
-"term": "Contract or temporary"
-}
-},
 "https://cdn.s3waas.gov.in/s3c86a7ee3d8ef0b551ed58e354a836f2b/uploads/2026/12/17975840065453.pdf": {
 "v": 2,
 "d": {
@@ -417,6 +393,33 @@
 ],
 "term": "Contract or temporary",
 "subjects": "nursing diploma"
+}
+},
+"https://cdn.s3waas.gov.in/s3c203d8a151612acf12457e4d67635a95/uploads/2026/12/17978351858094.pdf": {
+"v": 2,
+"d": {
+"pay": "₹35,000 a month",
+"age": "Up to 40",
+"study": [
+"Degree",
+"Master's degree"
+],
+"how": [
+"by post"
+],
+"term": "Contract or temporary",
+"subjects": "social work"
+}
+},
+"https://cdn.s3waas.gov.in/s3c203d8a151612acf12457e4d67635a95/uploads/2026/12/17978349383006.pdf": {
+"v": 2,
+"d": {
+"pay": "₹12,000 a month",
+"age": "Up to 40",
+"study": [
+"10th pass"
+],
+"term": "Contract or temporary"
 }
 }
 }
