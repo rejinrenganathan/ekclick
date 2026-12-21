@@ -421,5 +421,65 @@
 ],
 "term": "Contract or temporary"
 }
+},
+"https://cdn.s3waas.gov.in/s38fe0093bb30d6f8c31474bd0764e6ac0/uploads/2026/12/17978542302950.pdf": {
+"v": 2,
+"d": {
+"age": "Up to 42",
+"study": [
+"12th pass"
+],
+"term": "Contract or temporary"
+}
+},
+"https://cdn.s3waas.gov.in/s3c86a7ee3d8ef0b551ed58e354a836f2b/uploads/2026/12/17978510409778.pdf": {
+"v": 2,
+"d": {
+"study": [
+"10th pass",
+"12th pass",
+"Degree"
+],
+"term": "Contract or temporary",
+"subjects": "tamil"
+}
+},
+"https://cdn.s3waas.gov.in/s31a5b1e4daae265b790965a275b53ae50/uploads/2026/12/17978401885216.pdf": {
+"v": 2,
+"d": {
+"posts": 2,
+"pay": "₹15,000 to ₹60,000 a month",
+"study": [
+"10th pass",
+"12th pass",
+"Diploma",
+"Degree",
+"Master's degree"
+],
+"subjects": "nursing pharmacy siddha yoga naturopathy diploma",
+"phone": "04575-240524"
+}
+},
+"https://cdn.s3waas.gov.in/s3c86a7ee3d8ef0b551ed58e354a836f2b/uploads/2026/12/17978505009900.pdf": {
+"v": 2,
+"d": {
+"study": [
+"10th pass",
+"12th pass",
+"Degree"
+],
+"term": "Contract or temporary",
+"subjects": "tamil"
+}
+},
+"https://cdn.s3waas.gov.in/s3d1f255a373a3cef72e03aa9d980c7eca/uploads/2026/12/17978505971653.pdf": {
+"v": 2,
+"d": {
+"age": "Up to 65",
+"study": [
+"Degree"
+],
+"subjects": "social work sociology psychology law tamil"
+}
 }
 }
