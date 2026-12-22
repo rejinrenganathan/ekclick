@@ -36,23 +36,6 @@
 "subjects": "nursing yoga naturopathy diploma"
 }
 },
-"https://cdn.s3waas.gov.in/s3f73b76ce8949fe29bf2a537cfa420e8f/uploads/2026/12/17974012761552.pdf": {
-"v": 2,
-"d": {
-"pay": "₹10,000 to ₹60,000 a month",
-"study": [
-"Diploma",
-"Degree",
-"Master's degree"
-],
-"how": [
-"in person",
-"by post"
-],
-"term": "Contract or temporary",
-"subjects": "nursing pharmacy siddha yoga naturopathy tamil diploma"
-}
-},
 "https://cdn.s3waas.gov.in/s3d1f255a373a3cef72e03aa9d980c7eca/uploads/2026/12/17973311329718.pdf": {
 "v": 2,
 "d": {}
@@ -150,19 +133,6 @@
 ],
 "term": "Contract or temporary",
 "subjects": "typing tamil diploma"
-}
-},
-"https://cdn.s3waas.gov.in/s3d1f255a373a3cef72e03aa9d980c7eca/uploads/2026/12/17969725533843.pdf": {
-"v": 2,
-"d": {
-"study": [
-"Diploma",
-"Degree",
-"Master's degree"
-],
-"term": "Contract or temporary",
-"subjects": "nursing siddha yoga naturopathy tamil diploma",
-"phone": "0421 2478503"
 }
 },
 "https://cdn.s3waas.gov.in/s3d9fc5b73a8d78fad3d6dffe419384e70/uploads/2026/12/17968905386775.pdf": {
@@ -273,14 +243,6 @@
 "subjects": "lab technician microbiology diploma"
 }
 },
-"https://cdn.s3waas.gov.in/s3bca82e41ee7b0833588399b1fcd177c7/uploads/2026/12/17967330302934.pdf": {
-"v": 2,
-"d": {
-"study": [
-"Degree"
-]
-}
-},
 "https://cdn.s3waas.gov.in/s339461a19e9eddfb385ea76b26521ea48/uploads/2026/12/17972263485897.pdf": {
 "v": 2,
 "d": {
@@ -384,17 +346,6 @@
 ]
 }
 },
-"https://cdn.s3waas.gov.in/s3c86a7ee3d8ef0b551ed58e354a836f2b/uploads/2026/12/17975840065453.pdf": {
-"v": 2,
-"d": {
-"study": [
-"Diploma",
-"Degree"
-],
-"term": "Contract or temporary",
-"subjects": "nursing diploma"
-}
-},
 "https://cdn.s3waas.gov.in/s3c203d8a151612acf12457e4d67635a95/uploads/2026/12/17978351858094.pdf": {
 "v": 2,
 "d": {
@@ -480,6 +431,24 @@
 "Degree"
 ],
 "subjects": "social work sociology psychology law tamil"
+}
+},
+"https://cdn.s3waas.gov.in/s3e46de7e1bcaaced9a54f1e9d0d2f800d/uploads/2026/12/17979248615319.pdf": {
+"v": 2,
+"d": {
+"pay": "₹10,000 to ₹40,000 a month",
+"study": [
+"8th pass",
+"10th pass",
+"12th pass",
+"Diploma",
+"Degree",
+"Master's degree"
+],
+"how": [
+"by post"
+],
+"subjects": "yoga naturopathy tamil diploma"
 }
 }
 }
