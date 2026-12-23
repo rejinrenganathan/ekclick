@@ -440,5 +440,66 @@
 "term": "Contract or temporary",
 "subjects": "tamil english"
 }
+},
+"https://cdn.s3waas.gov.in/s3d9fc5b73a8d78fad3d6dffe419384e70/uploads/2026/12/17980130542130.pdf": {
+"v": 2,
+"d": {
+"pay": "₹18,000 a month",
+"study": [
+"12th pass",
+"Degree"
+],
+"term": "Contract or temporary"
+}
+},
+"https://cdn.s3waas.gov.in/s31543843a4723ed2ab08e18053ae6dc5b/uploads/2026/12/17980190969364.pdf": {
+"v": 2,
+"d": {
+"pay": "₹31,100 a month",
+"study": [
+"10th pass",
+"Degree",
+"Master's degree"
+],
+"how": [
+"by email"
+],
+"term": "Contract or temporary",
+"subjects": "tamil english"
+}
+},
+"https://cdn.s3waas.gov.in/s3a96b65a721e561e1e3de768ac819ffbb/uploads/2026/12/17980336869955.pdf": {
+"v": 2,
+"d": {
+"subjects": "tamil"
+}
+},
+"https://cdn.s3waas.gov.in/s37f6ffaa6bb0b408017b62254211691b5/uploads/2026/12/17980267503990.pdf": {
+"v": 2,
+"d": {
+"posts": 54,
+"study": [
+"10th pass",
+"12th pass",
+"Diploma",
+"Degree"
+],
+"how": [
+"in person"
+],
+"term": "Contract or temporary",
+"subjects": "nursing tamil diploma"
+}
+},
+"https://cdn.s3waas.gov.in/s3019d385eb67632a7e958e23f24bd07d7/uploads/2026/12/17980189248987.pdf": {
+"v": 2,
+"d": {
+"how": [
+"in person",
+"by post"
+],
+"term": "Contract or temporary",
+"subjects": "nursing siddha yoga naturopathy data entry"
+}
 }
 }
