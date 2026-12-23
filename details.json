@@ -79,24 +79,6 @@
 "subjects": "tamil"
 }
 },
-"https://cdn.s3waas.gov.in/s39a96876e2f8f3dc4f3cf45f02c61c0c1/uploads/2026/12/17970627085926.pdf": {
-"v": 2,
-"d": {
-"posts": 1,
-"pay": "₹12,000 a month",
-"study": [
-"12th pass",
-"Diploma",
-"Degree"
-],
-"how": [
-"in person",
-"by post"
-],
-"term": "Contract or temporary",
-"subjects": "dmlt"
-}
-},
 "https://cdn.s3waas.gov.in/s319f3cd308f1455b3fa09a282e0d496f4/uploads/2026/12/17969826384226.pdf": {
 "v": 2,
 "d": {
@@ -225,24 +207,6 @@
 "phone": "04175 223030"
 }
 },
-"https://cdn.s3waas.gov.in/s39a96876e2f8f3dc4f3cf45f02c61c0c1/uploads/2026/12/17968189294559.pdf": {
-"v": 2,
-"d": {
-"posts": 1,
-"pay": "₹12,000 a month",
-"study": [
-"12th pass",
-"Diploma",
-"Degree"
-],
-"how": [
-"by post",
-"by email"
-],
-"term": "Contract or temporary",
-"subjects": "lab technician microbiology diploma"
-}
-},
 "https://cdn.s3waas.gov.in/s339461a19e9eddfb385ea76b26521ea48/uploads/2026/12/17972263485897.pdf": {
 "v": 2,
 "d": {
@@ -250,17 +214,6 @@
 "Degree"
 ],
 "phone": "0423 - 02445529"
-}
-},
-"https://cdn.s3waas.gov.in/s3550a141f12de6341fba65b0ad0433500/uploads/2026/12/17967143937574.pdf": {
-"v": 2,
-"d": {
-"pay": "₹10,000 a month",
-"study": [
-"Degree",
-"Master's degree"
-],
-"subjects": "social work sociology psychology law"
 }
 },
 "https://cdn.s3waas.gov.in/s3e44fea3bec53bcea3b7513ccef5857ac/uploads/2026/12/17966359037503.pdf": {
@@ -275,30 +228,6 @@
 "in person"
 ],
 "term": "Contract or temporary"
-}
-},
-"https://cdn.s3waas.gov.in/s39a96876e2f8f3dc4f3cf45f02c61c0c1/uploads/2026/11/17958671052196.pdf": {
-"v": 2,
-"d": {
-"study": [
-"10th pass",
-"ITI",
-"Diploma",
-"Degree"
-],
-"term": "Contract or temporary",
-"subjects": "iti diploma"
-}
-},
-"https://cdn.s3waas.gov.in/s3c7e1249ffc03eb9ded908c236bd1996d/uploads/2026/11/17954115142531.pdf": {
-"v": 2,
-"d": {
-"study": [
-"Degree"
-],
-"how": [
-"by post"
-]
 }
 },
 "https://cdn.s3waas.gov.in/s3c81e728d9d4c2f636f067f89cc14862c/uploads/2026/12/17975090581025.pdf": {
@@ -478,6 +407,38 @@
 "term": "Contract or temporary",
 "subjects": "tamil english",
 "phone": "0452 2536279"
+}
+},
+"https://cdn.s3waas.gov.in/s3550a141f12de6341fba65b0ad0433500/uploads/2026/12/17980046297293.pdf": {
+"v": 2,
+"d": {
+"pay": "₹31,100 a month",
+"study": [
+"10th pass",
+"Degree",
+"Master's degree"
+],
+"how": [
+"by email"
+],
+"term": "Contract or temporary",
+"subjects": "tamil english"
+}
+},
+"https://cdn.s3waas.gov.in/s39431c87f273e507e6040fcb07dcb4509/uploads/2026/12/17980074963018.pdf": {
+"v": 2,
+"d": {
+"pay": "₹31,100 a month",
+"study": [
+"10th pass",
+"Degree",
+"Master's degree"
+],
+"how": [
+"by email"
+],
+"term": "Contract or temporary",
+"subjects": "tamil english"
 }
 }
 }
