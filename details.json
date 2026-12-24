@@ -100,23 +100,6 @@
 "subjects": "tamil"
 }
 },
-"https://cdn.s3waas.gov.in/s37cbbc409ec990f19c78c75bd1e06f215/uploads/2026/12/17969781508116.pdf": {
-"v": 2,
-"d": {
-"pay": "₹20,000 a month",
-"age": "Up to 42",
-"study": [
-"Diploma",
-"Degree"
-],
-"how": [
-"in person",
-"by post"
-],
-"term": "Contract or temporary",
-"subjects": "typing tamil diploma"
-}
-},
 "https://cdn.s3waas.gov.in/s3d9fc5b73a8d78fad3d6dffe419384e70/uploads/2026/12/17968905386775.pdf": {
 "v": 2,
 "d": {
@@ -174,24 +157,6 @@
 ],
 "term": "Contract or temporary",
 "subjects": "tamil english diploma"
-}
-},
-"https://cdn.s3waas.gov.in/s318997733ec258a9fcaf239cc55d53363/uploads/2026/12/17968856309039.pdf": {
-"v": 2,
-"d": {
-"pay": "₹7,500 to ₹17,500 a month",
-"study": [
-"8th pass",
-"10th pass",
-"Diploma",
-"Degree"
-],
-"how": [
-"in person",
-"by post"
-],
-"term": "Contract or temporary",
-"subjects": "nursing homoeopathy yoga data entry tamil diploma"
 }
 },
 "https://cdn.s3waas.gov.in/s318997733ec258a9fcaf239cc55d53363/uploads/2026/12/17968811276733.pdf": {
@@ -500,6 +465,22 @@
 ],
 "term": "Contract or temporary",
 "subjects": "nursing siddha yoga naturopathy data entry"
+}
+},
+"https://cdn.s3waas.gov.in/s39778d5d219c5080b9a6a17bef029331c/uploads/2026/12/17980888476030.pdf": {
+"v": 2,
+"d": {
+"pay": "₹31,100 a month",
+"study": [
+"10th pass",
+"Degree",
+"Master's degree"
+],
+"how": [
+"by email"
+],
+"term": "Contract or temporary",
+"subjects": "tamil english"
 }
 }
 }
