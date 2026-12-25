@@ -40,28 +40,6 @@
 "v": 2,
 "d": {}
 },
-"https://cdn.s3waas.gov.in/s3019d385eb67632a7e958e23f24bd07d7/uploads/2026/12/17972384953529.pdf": {
-"v": 2,
-"d": {
-"study": [
-"12th pass"
-],
-"subjects": "social work sociology",
-"phone": "0461-2331188"
-}
-},
-"https://cdn.s3waas.gov.in/s39431c87f273e507e6040fcb07dcb4509/uploads/2026/12/17972350133127.pdf": {
-"v": 2,
-"d": {
-"study": [
-"Law degree"
-],
-"how": [
-"by post"
-],
-"subjects": "nursing siddha yoga naturopathy tamil diploma"
-}
-},
 "https://cdn.s3waas.gov.in/s319f3cd308f1455b3fa09a282e0d496f4/uploads/2026/12/17972431138172.pdf": {
 "v": 2,
 "d": {
@@ -117,21 +95,6 @@
 "subjects": "nursing pharmacy siddha yoga naturopathy dmlt tamil diploma"
 }
 },
-"https://cdn.s3waas.gov.in/s3d9fc5b73a8d78fad3d6dffe419384e70/uploads/2026/12/17968102184199.pdf": {
-"v": 2,
-"d": {
-"posts": 2,
-"pay": "₹19,500 to ₹71,900 a month",
-"study": [
-"8th pass",
-"Driving licence"
-],
-"how": [
-"in person",
-"by post"
-]
-}
-},
 "https://cdn.s3waas.gov.in/s3c81e728d9d4c2f636f067f89cc14862c/uploads/2026/12/17968916432105.pdf": {
 "v": 2,
 "d": {
@@ -146,19 +109,6 @@
 "phone": "0427 - 2415966"
 }
 },
-"https://cdn.s3waas.gov.in/s31651cf0d2f737d7adeab84d339dbabd3/uploads/2026/12/17969717637126.pdf": {
-"v": 2,
-"d": {
-"pay": "₹13,240 a month",
-"age": "Up to 42",
-"study": [
-"12th pass",
-"Diploma"
-],
-"term": "Contract or temporary",
-"subjects": "tamil english diploma"
-}
-},
 "https://cdn.s3waas.gov.in/s318997733ec258a9fcaf239cc55d53363/uploads/2026/12/17968811276733.pdf": {
 "v": 2,
 "d": {
@@ -170,29 +120,6 @@
 "term": "Contract or temporary",
 "subjects": "tally",
 "phone": "04175 223030"
-}
-},
-"https://cdn.s3waas.gov.in/s339461a19e9eddfb385ea76b26521ea48/uploads/2026/12/17972263485897.pdf": {
-"v": 2,
-"d": {
-"study": [
-"Degree"
-],
-"phone": "0423 - 02445529"
-}
-},
-"https://cdn.s3waas.gov.in/s3e44fea3bec53bcea3b7513ccef5857ac/uploads/2026/12/17966359037503.pdf": {
-"v": 2,
-"d": {
-"pay": "₹12,000 a month",
-"age": "Up to 35",
-"study": [
-"12th pass"
-],
-"how": [
-"in person"
-],
-"term": "Contract or temporary"
 }
 },
 "https://cdn.s3waas.gov.in/s3c81e728d9d4c2f636f067f89cc14862c/uploads/2026/12/17975090581025.pdf": {
@@ -225,19 +152,6 @@
 "Master's degree"
 ],
 "subjects": "social work sociology psychology"
-}
-},
-"https://cdn.s3waas.gov.in/s3d9fc5b73a8d78fad3d6dffe419384e70/uploads/2026/12/17975879406690.pdf": {
-"v": 2,
-"d": {
-"pay": "₹10,000 a month",
-"study": [
-"Degree",
-"Master's degree"
-],
-"how": [
-"by post"
-]
 }
 },
 "https://cdn.s3waas.gov.in/s3c203d8a151612acf12457e4d67635a95/uploads/2026/12/17978351858094.pdf": {
@@ -536,5 +450,16 @@
 "https://cdn.s3waas.gov.in/s39a96876e2f8f3dc4f3cf45f02c61c0c1/uploads/2026/12/17981177338343.pdf": {
 "v": 2,
 "d": {}
+},
+"https://cdn.s3waas.gov.in/s3bca82e41ee7b0833588399b1fcd177c7/uploads/2026/12/17963005217618.pdf": {
+"v": 2,
+"d": {
+"study": [
+"8th pass",
+"10th pass",
+"Degree"
+],
+"subjects": "tamil"
+}
 }
 }
