@@ -109,19 +109,6 @@
 "phone": "0427 - 2415966"
 }
 },
-"https://cdn.s3waas.gov.in/s318997733ec258a9fcaf239cc55d53363/uploads/2026/12/17968811276733.pdf": {
-"v": 2,
-"d": {
-"pay": "₹18,536 a month",
-"age": "Up to 42",
-"study": [
-"Degree"
-],
-"term": "Contract or temporary",
-"subjects": "tally",
-"phone": "04175 223030"
-}
-},
 "https://cdn.s3waas.gov.in/s3c81e728d9d4c2f636f067f89cc14862c/uploads/2026/12/17975090581025.pdf": {
 "v": 2,
 "d": {
@@ -460,6 +447,29 @@
 "Degree"
 ],
 "subjects": "tamil"
+}
+},
+"https://cdn.s3waas.gov.in/s3bbf94b34eb32268ada57a3be5062fe7d/uploads/2026/12/17982602401792.pdf": {
+"v": 2,
+"d": {
+"posts": 1,
+"pay": "₹27,804 a month",
+"study": [
+"Law degree"
+],
+"phone": "04324-296056"
+}
+},
+"https://cdn.s3waas.gov.in/s3bbf94b34eb32268ada57a3be5062fe7d/uploads/2026/12/17982604983042.pdf": {
+"v": 2,
+"d": {
+"study": [
+"Degree",
+"Master's degree"
+],
+"how": [
+"by post"
+]
 }
 }
 }
